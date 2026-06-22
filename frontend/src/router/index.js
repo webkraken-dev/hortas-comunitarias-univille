@@ -58,9 +58,7 @@ const routes = [
   },
   {
     path: '/hortas/:id/editar',
-    name: 'HortasEdit',
-    component: () => import('@/views/Hortas/Edit.vue'),
-    meta: { requiresAuth: true }
+    redirect: to => ({ path: '/hortas', query: { editar: to.params.id } })
   },
   {
     path: '/carteiristas',

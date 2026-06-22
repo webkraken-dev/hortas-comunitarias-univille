@@ -5,24 +5,29 @@
         <div class="card shadow">
           <div class="card-body">
             <h2 class="mb-4">Editar Horta</h2>
-            
+
             <div v-if="errorMessage" class="alert alert-danger">
               {{ errorMessage }}
             </div>
-            
+
             <div v-if="isLoading" class="text-center py-5">
               <div class="spinner-border text-success"></div>
             </div>
-            
+
             <form v-else @submit.prevent="handleSubmit">
-              <FormInput
-                id="nome"
-                v-model="form.nome"
-                label="Nome"
-                :required="true"
-                :error="errors.nome"
-              />
-              
+              <div class="mb-3">
+                <label for="nome" class="form-label">Nome da Horta <span class="text-danger">*</span></label>
+                <input
+                  id="nome"
+                  v-model="form.nome"
+                  type="text"
+                  class="form-control"
+                  :class="{ 'is-invalid': errors.nome }"
+                  required
+                />
+                <div v-if="errors.nome" class="invalid-feedback">{{ errors.nome }}</div>
+              </div>
+
               <div class="mb-3">
                 <label for="localizacao" class="form-label">Localização <span class="text-danger">*</span></label>
                 <textarea
@@ -30,53 +35,69 @@
                   v-model="form.localizacao"
                   class="form-control"
                   :class="{ 'is-invalid': errors.localizacao }"
-                  rows="2"
+                  rows="3"
                   required
                 ></textarea>
-                <div v-if="errors.localizacao" class="invalid-feedback">
-                  {{ errors.localizacao }}
-                </div>
+                <div v-if="errors.localizacao" class="invalid-feedback">{{ errors.localizacao }}</div>
               </div>
-              
+
+              <div class="mb-3">
+                <label for="associacao" class="form-label">Associação Vinculada</label>
+                <select
+                  id="associacao"
+                  v-model="form.associacao_vinculada_uuid"
+                  class="form-select"
+                >
+                  <option value="">Selecione uma associação</option>
+                  <option v-for="a in associacoes" :key="a.id" :value="a.id">
+                    {{ a.nome }}
+                  </option>
+                </select>
+              </div>
+
               <div class="row">
-                <div class="col-md-6">
-                  <div class="mb-3">
-                    <label for="telefone" class="form-label">Telefone <span class="text-danger">*</span></label>
-                    <input
-                      id="telefone"
-                      v-model="form.telefone"
-                      type="tel"
-                      class="form-control"
-                      :class="{ 'is-invalid': errors.telefone }"
-                      placeholder="(00) 00000-0000"
-                      @input="formatTelefone"
-                      maxlength="15"
-                      required
-                    />
-                    <div v-if="errors.telefone" class="invalid-feedback">
-                      {{ errors.telefone }}
-                    </div>
-                  </div>
+                <div class="col-md-6 mb-3">
+                  <label for="administrador" class="form-label">Administrador da Horta</label>
+                  <select id="administrador" v-model="form.administrador_uuid" class="form-select">
+                    <option value="">Selecione o administrador</option>
+                    <option v-for="a in administradores" :key="a.uuid" :value="a.uuid">
+                      {{ a.nome }}
+                    </option>
+                  </select>
                 </div>
-                <div class="col-md-6">
-                  <FormInput
-                    id="responsavel"
-                    v-model="form.responsavel"
-                    label="Responsável"
-                    :required="true"
-                    :error="errors.responsavel"
-                  />
+                <div class="col-md-6 mb-3">
+                  <label for="tesoureiro" class="form-label">Tesoureiro da Horta</label>
+                  <select id="tesoureiro" v-model="form.tesoureiro_uuid" class="form-select">
+                    <option value="">Selecione o tesoureiro</option>
+                    <option v-for="t in tesoureiros" :key="t.uuid" :value="t.uuid">
+                      {{ t.nome }}
+                    </option>
+                  </select>
                 </div>
               </div>
-              
+
+              <div class="mb-3">
+                <label for="telefone" class="form-label">Telefone <span class="text-danger">*</span></label>
+                <input
+                  id="telefone"
+                  v-model="form.telefone"
+                  type="tel"
+                  class="form-control"
+                  :class="{ 'is-invalid': errors.telefone }"
+                  placeholder="(00) 00000-0000"
+                  maxlength="15"
+                  required
+                  @input="formatTelefone"
+                />
+                <div v-if="errors.telefone" class="invalid-feedback">{{ errors.telefone }}</div>
+              </div>
+
               <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-success" :disabled="loading">
                   <span v-if="loading">Salvando...</span>
                   <span v-else>Salvar</span>
                 </button>
-                <router-link to="/hortas" class="btn btn-secondary">
-                  Cancelar
-                </router-link>
+                <router-link to="/hortas" class="btn btn-secondary">Cancelar</router-link>
               </div>
             </form>
           </div>
@@ -90,106 +111,86 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter, useRoute } from 'vue-router'
-import FormInput from '@/components/FormInput.vue'
+import hortasService from '@/services/hortas.service'
 
 export default {
   name: 'HortasEdit',
-  components: { FormInput },
   setup() {
     const store = useStore()
     const router = useRouter()
     const route = useRoute()
 
-    const form = reactive({ nome: '', localizacao: '', telefone: '', responsavel: '' })
-    const errors = reactive({ 
+    const form = reactive({
       nome: '',
       localizacao: '',
-      telefone: '',
-      responsavel: ''
+      associacao_vinculada_uuid: '',
+      administrador_uuid: '',
+      tesoureiro_uuid: '',
+      telefone: ''
     })
+    const errors = reactive({
+      nome: '',
+      localizacao: '',
+      telefone: ''
+    })
+    const administradores = ref([])
+    const tesoureiros = ref([])
     const loading = ref(false)
     const errorMessage = ref('')
     const isLoading = computed(() => store.getters['hortas/isLoading'])
+    const associacoes = computed(() => store.getters['associacoes/allAssociacoes'])
+
+    const loadResponsaveis = async () => {
+      try {
+        const response = await hortasService.getResponsaveisDisponiveis()
+        administradores.value = response.data.administradores || []
+        tesoureiros.value = response.data.tesoureiros || []
+      } catch {
+        administradores.value = []
+        tesoureiros.value = []
+      }
+    }
 
     onMounted(async () => {
-      const id = route.params.id
-      console.log('Carregando horta ID:', id)
-      
-      await store.dispatch('hortas/fetchHorta', id)
+      await Promise.all([
+        store.dispatch('associacoes/fetchAssociacoes'),
+        loadResponsaveis(),
+        store.dispatch('hortas/fetchHorta', route.params.id)
+      ])
 
       const horta = store.state.hortas.currentHorta
-      console.log('Horta carregada:', horta)
-      
       if (horta) {
-        // Copiar apenas os campos do formulário
         form.nome = horta.nome || ''
         form.localizacao = horta.localizacao || ''
         form.telefone = horta.telefone || ''
-        form.responsavel = horta.responsavel || ''
-        
-        console.log('Formulário preenchido:', form)
+        form.associacao_vinculada_uuid = horta.associacao_vinculada_uuid || ''
+        form.administrador_uuid = horta.administrador_uuid || ''
+        form.tesoureiro_uuid = horta.tesoureiro_uuid || ''
       }
     })
-    
+
     const validateForm = () => {
       let isValid = true
       errorMessage.value = ''
-      
-      // Limpar erros anteriores
       errors.nome = ''
       errors.localizacao = ''
       errors.telefone = ''
-      errors.responsavel = ''
-      
-      // Validar nome (obrigatório)
-      if (!form.nome || form.nome.trim() === '') {
+
+      if (!form.nome.trim()) {
         errors.nome = 'Nome é obrigatório'
         isValid = false
-      } else if (form.nome.length < 3) {
-        errors.nome = 'Nome deve ter no mínimo 3 caracteres'
-        isValid = false
-      } else if (form.nome.length > 100) {
-        errors.nome = 'Nome deve ter no máximo 100 caracteres'
-        isValid = false
       }
-      
-      // Validar localização (obrigatório)
-      if (!form.localizacao || form.localizacao.trim() === '') {
+
+      if (!form.localizacao.trim()) {
         errors.localizacao = 'Localização é obrigatória'
         isValid = false
-      } else if (form.localizacao.length < 3) {
-        errors.localizacao = 'Localização deve ter no mínimo 3 caracteres'
-        isValid = false
       }
-      
-      // Validar telefone (obrigatório - DDD + 9 dígitos)
-      if (!form.telefone || form.telefone.trim() === '') {
+
+      if (!form.telefone.trim()) {
         errors.telefone = 'Telefone é obrigatório'
         isValid = false
-      } else {
-        // Remove caracteres não numéricos para validação
-        const phoneNumbers = form.telefone.replace(/\D/g, '')
-        
-        // Valida: deve ter exatamente 11 dígitos (2 DDD + 9 número)
-        if (phoneNumbers.length !== 11) {
-          errors.telefone = 'Telefone deve ter DDD (2 dígitos) + 9 dígitos. Ex: (47) 99999-9999'
-          isValid = false
-        } else if (phoneNumbers[0] === '0' || phoneNumbers[2] !== '9') {
-          // DDD não pode começar com 0 e celular deve começar com 9
-          errors.telefone = 'DDD inválido ou número não é celular (deve começar com 9)'
-          isValid = false
-        }
       }
-      
-      // Validar responsável (obrigatório)
-      if (!form.responsavel || form.responsavel.trim() === '') {
-        errors.responsavel = 'Nome do responsável é obrigatório'
-        isValid = false
-      } else if (form.responsavel.length < 3) {
-        errors.responsavel = 'Nome do responsável deve ter no mínimo 3 caracteres'
-        isValid = false
-      }
-      
+
       return isValid
     }
 
@@ -198,42 +199,38 @@ export default {
         errorMessage.value = 'Por favor, corrija os erros no formulário'
         return
       }
-      
+
       loading.value = true
       errorMessage.value = ''
-      
-      console.log('Enviando dados para atualização:', {
-        id: route.params.id,
-        data: form
-      })
-      
+
+      const payload = {
+        nome: form.nome.trim(),
+        localizacao: form.localizacao.trim(),
+        telefone: form.telefone
+      }
+
+      if (form.associacao_vinculada_uuid) {
+        payload.associacao_vinculada_uuid = form.associacao_vinculada_uuid
+      }
+      payload.administrador_uuid = form.administrador_uuid || null
+      payload.tesoureiro_uuid = form.tesoureiro_uuid || null
+
       const result = await store.dispatch('hortas/updateHorta', {
         id: route.params.id,
-        data: form
+        data: payload
       })
       loading.value = false
 
-      console.log('Resultado do update:', result)
-
       if (result.success) {
-        // Recarregar a lista de hortas antes de redirecionar
         await store.dispatch('hortas/fetchHortas')
         router.push('/hortas')
       } else {
         errorMessage.value = result.message || 'Erro ao atualizar horta'
       }
     }
-    
+
     const formatTelefone = (event) => {
-      let value = event.target.value
-      
-      // Remove tudo que não é número
-      value = value.replace(/\D/g, '')
-      
-      // Limita a 11 dígitos
-      value = value.substring(0, 11)
-      
-      // Aplica a máscara (00) 00000-0000
+      let value = event.target.value.replace(/\D/g, '').substring(0, 11)
       if (value.length > 0) {
         if (value.length <= 2) {
           value = `(${value}`
@@ -243,11 +240,21 @@ export default {
           value = `(${value.substring(0, 2)}) ${value.substring(2, 7)}-${value.substring(7)}`
         }
       }
-      
       form.telefone = value
     }
 
-    return { form, errors, loading, errorMessage, isLoading, handleSubmit, formatTelefone }
+    return {
+      form,
+      errors,
+      loading,
+      errorMessage,
+      isLoading,
+      associacoes,
+      administradores,
+      tesoureiros,
+      handleSubmit,
+      formatTelefone
+    }
   }
 }
 </script>

@@ -21,8 +21,10 @@ class HortaModel extends Model
         'associacao_vinculada_uuid',
         'percentual_taxa_associado',
         'tipo_de_liberacao',
+        'status_da_horta',
         'telefone_de_contato',
-        'nome_do_responsavel',
+        'administrador_uuid',
+        'tesoureiro_uuid',
         'excluido',
         'usuario_criador_uuid',
         'usuario_alterador_uuid',
@@ -37,6 +39,21 @@ class HortaModel extends Model
     public function associacao()
     {
         return $this->belongsTo(AssociacaoModel::class, 'associacao_vinculada_uuid', 'uuid');
+    }
+
+    public function canteiros()
+    {
+        return $this->hasMany(CanteiroModel::class, 'horta_uuid', 'uuid');
+    }
+
+    public function administrador()
+    {
+        return $this->belongsTo(UsuarioModel::class, 'administrador_uuid', 'uuid');
+    }
+
+    public function tesoureiro()
+    {
+        return $this->belongsTo(UsuarioModel::class, 'tesoureiro_uuid', 'uuid');
     }
 
     public function usuarioCriador()

@@ -5,6 +5,14 @@ export default {
     return api.get('/hortas', { params })
   },
 
+  getEstatisticas() {
+    return api.get('/hortas/estatisticas')
+  },
+
+  getResponsaveisDisponiveis() {
+    return api.get('/hortas/responsaveis-disponiveis')
+  },
+
   getById(id) {
     return api.get(`/hortas/${id}`)
   },

@@ -22,8 +22,8 @@ const mutations = {
 
   SET_TOKEN(state, token) {
     state.token = token
+    state.isAuthenticated = !!token
     localStorage.setItem('token', token)
-    // Configurar o token no header das requisições
     api.defaults.headers.common['Authorization'] = `Bearer ${token}`
   },
 

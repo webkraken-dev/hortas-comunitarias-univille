@@ -32,6 +32,18 @@ class UsuarioRepository
     {
         return $this->usuarioModel->where('email', $email)->first();
     }
+
+    public function findByCargoSlugs(array $slugs): Collection
+    {
+        return $this->usuarioModel
+            ->with('cargo')
+            ->where('excluido', 0)
+            ->whereHas('cargo', function ($query) use ($slugs) {
+                $query->whereIn('slug', $slugs);
+            })
+            ->orderBy('nome_completo')
+            ->get();
+    }
     
     public function create(array $data): UsuarioModel
     {
