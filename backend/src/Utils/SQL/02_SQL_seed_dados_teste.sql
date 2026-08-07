@@ -224,6 +224,25 @@ VALUES
 (UUID(), 'C-002', 30.00, @ultimaHorta2, NULL, 0, @ultimoUsuario, @ultimoUsuario),
 (UUID(), 'C-003', 20.75, @ultimaHorta2, @ultimoUsuario, 0, @ultimoUsuario, @ultimoUsuario);
 
+-- ================= CANTEIRISTAS =================
+INSERT INTO canteiristas (uuid, horta_uuid, usuario_uuid, telefone, ativo, excluido, usuario_criador_uuid, usuario_alterador_uuid)
+VALUES
+(UUID(), @ultimaHorta1, (SELECT u.uuid FROM usuarios u WHERE u.email = 'canteirista_1@example.com' LIMIT 1), '(11) 91234-0001', 1, 0, @ultimoUsuario, @ultimoUsuario),
+(UUID(), @ultimaHorta2, (SELECT u.uuid FROM usuarios u WHERE u.email = 'canteirista_2@example.com' LIMIT 1), '(11) 92345-0002', 1, 0, @ultimoUsuario, @ultimoUsuario);
+
+-- ================= CANTEIRISTAS E CANTEIROS =================
+SET @canteirista1 = (SELECT ct.uuid FROM canteiristas ct JOIN usuarios u ON u.uuid = ct.usuario_uuid WHERE u.email = 'canteirista_1@example.com' LIMIT 1);
+SET @canteirista2 = (SELECT ct.uuid FROM canteiristas ct JOIN usuarios u ON u.uuid = ct.usuario_uuid WHERE u.email = 'canteirista_2@example.com' LIMIT 1);
+SET @canteiro1 = (SELECT c.uuid FROM canteiros c WHERE c.numero_identificador = 'C-001');
+SET @canteiro2 = (SELECT c.uuid FROM canteiros c WHERE c.numero_identificador = 'C-002');
+SET @canteiro3 = (SELECT c.uuid FROM canteiros c WHERE c.numero_identificador = 'C-003');
+
+INSERT INTO canteiristas_canteiros (uuid, canteirista_uuid, canteiro_uuid, ativo, excluido, usuario_criador_uuid, usuario_alterador_uuid)
+VALUES
+(UUID(), @canteirista1, @canteiro1, 1, 0, @ultimoUsuario, @ultimoUsuario),
+(UUID(), @canteirista2, @canteiro2, 1, 0, @ultimoUsuario, @ultimoUsuario),
+(UUID(), @canteirista2, @canteiro3, 1, 0, @ultimoUsuario, @ultimoUsuario);
+
 -- ================= CANTEIROS E USUÁRIOS =================
 SET @ultimoCanteiro1 = (SELECT c.uuid FROM canteiros c ORDER BY c.data_de_criacao DESC LIMIT 1 OFFSET 2);
 SET @ultimoCanteiro2 = (SELECT c.uuid FROM canteiros c ORDER BY c.data_de_criacao DESC LIMIT 1 OFFSET 1);
