@@ -18,10 +18,15 @@ class CanteiroModel extends Model
         'uuid',
         'numero_identificador',
         'tamanho_m2',
+        'status',
+        'localizacao',
+        'plantio_atual',
+        'data_ultima_colheita',
         'horta_uuid',
         'excluido',
         'usuario_criador_uuid',
         'usuario_alterador_uuid',
+        'usuario_anterior_uuid',
     ];
 
     // Relacionamentos
@@ -38,5 +43,24 @@ class CanteiroModel extends Model
     public function usuarioAlterador()
     {
         return $this->belongsTo(UsuarioModel::class, 'usuario_alterador_uuid', 'uuid');
+    }
+
+    public function usuarioAnterior()
+    {
+        return $this->belongsTo(UsuarioModel::class, 'usuario_anterior_uuid', 'uuid');
+    }
+
+    public function usuarios()
+    {
+        return $this->belongsToMany(UsuarioModel::class, 'canteiros_e_usuarios', 'canteiro_uuid', 'usuario_uuid')
+            ->withPivot('tipo_vinculo', 'percentual_responsabilidade', 'ativo', 'excluido')
+            ->wherePivot('excluido', 0)
+            ->wherePivot('ativo', 1);
+    }
+
+    public function vinculos()
+    {
+        return $this->hasMany(CanteiroEUsuarioModel::class, 'canteiro_uuid', 'uuid')
+            ->where('excluido', 0);
     }
 }
