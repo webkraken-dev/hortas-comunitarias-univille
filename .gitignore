@@ -1,5 +1,6 @@
 # Arquivos e pastas do sistema
 .DS_Store
+.runtime/
 .env
 .env.local
 .env.*.local
@@ -15,8 +16,7 @@ yarn-error.log*
 # Dependências
 node_modules/
 vendor/
-composer.lock
-package-lock.json
+# Lockfiles da aplicação são necessários para instalações reproduzíveis.
 yarn.lock
 
 # Build e cache
@@ -50,6 +50,16 @@ tmp/
 # Mobile
 .expo/
 .expo-shared/
+
+# Credenciais e segredos
+Secrets/
+**/Secrets/
+CREDENCIAIS.md
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
 
 # Backend específico
 backend/.env

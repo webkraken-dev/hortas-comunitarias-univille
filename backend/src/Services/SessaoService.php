@@ -1,18 +1,24 @@
 <?php
 namespace App\Services;
 
+use App\Exceptions\AcessoNegadoException;
+use App\Exceptions\CredenciaisInvalidasException;
+use App\Exceptions\RecursoNaoEncontradoException;
 use App\Models\CargoModel;
 use App\Services\UsuarioService;
 use App\Services\AssociacaoService;
 use App\Services\MensalidadeDaPlataformaService;
 use App\Services\PlanoService;
 use Firebase\JWT\JWT;
-use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Capsule\Manager as Capsule;
 
 class SessaoService
 {
+    // Hash bcrypt (custo 12, como as senhas reais) de um valor aleatório. Usado quando o e-mail
+    // não existe, para o login levar o mesmo tempo e não revelar quais e-mails estão cadastrados.
+    private const HASH_PARA_EMAIL_INEXISTENTE = '$2y$12$3p1NHxC0HRkGcRKqI4QRQeXHx6xulZak2IRNXeHl7iEZEDanpCW2.';
+
     public function __construct(
         private UsuarioService $usuarioService,
         private AssociacaoService $associacaoService,
@@ -24,18 +30,33 @@ class SessaoService
 
     public function signIn(string $email, string $senha, array $payloadUsuarioLogado): string
     {
-        $usuario = $this->usuarioService->findByEmail($email);
-        if (!$usuario) {
-            throw new Exception("Usuário inválido");
+        try {
+            $usuario = $this->usuarioService->findByEmail($email);
+        } catch (RecursoNaoEncontradoException) {
+            $usuario = null;
         }
 
-        if (!password_verify($senha, $usuario->senha)) {
-            throw new Exception("Senha inválida");
+        // E-mail inexistente e senha errada respondem igual, com a mesma mensagem e o mesmo custo
+        $senhaConfere = password_verify($senha, $usuario->senha ?? self::HASH_PARA_EMAIL_INEXISTENTE);
+        if (!$usuario || !$senhaConfere) {
+            throw new CredenciaisInvalidasException();
+        }
+
+        // Só chega aqui quem acertou e-mail e senha, então a mensagem própria não vaza nada
+        if (in_array((string) $usuario->status_de_acesso, ['inativo', 'bloqueado', '0'], true)) {
+            throw new AcessoNegadoException('Acesso do usuário bloqueado');
+        }
+
+        // Cargo desativado (ex.: dependente) não entra no sistema
+        $cargo = $usuario->cargo_uuid ? $this->cargoModel->find($usuario->cargo_uuid) : null;
+        if (!$cargo || $cargo->excluido) {
+            throw new AcessoNegadoException('Acesso do usuário bloqueado');
         }
 
         $payload = [
             'usuario_uuid' => $usuario->uuid,
             'cargo_uuid' => $usuario->cargo_uuid,
+            'cargo_slug' => $cargo->slug,
             'associacao_uuid' => $usuario->associacao_uuid,
             'horta_uuid' => $usuario->horta_uuid,
             'exp' => time() + 7200,
@@ -85,7 +106,7 @@ class SessaoService
                 'plano_uuid' => $plano->uuid,
                 'data_vencimento' => $dataVencimento,
                 'data_pagamento' => null,
-                'status' => 1,
+                'status' => MensalidadeDaPlataformaService::STATUS_AGUARDANDO_PAGAMENTO,
                 'dias_atraso' => 0,
                 'usuario_criador_uuid' => $usuario->uuid,
                 'usuario_alterador_uuid' => $usuario->uuid,
@@ -96,6 +117,7 @@ class SessaoService
             $payload = [
                 'usuario_uuid' => $usuario->uuid,
                 'cargo_uuid' => $usuario->cargo_uuid,
+                'cargo_slug' => $cargo->slug,
                 'associacao_uuid' => $usuario->associacao_uuid,
                 'horta_uuid' => $usuario->horta_uuid,
                 'exp' => time() + 7200,
@@ -112,4 +134,3 @@ class SessaoService
         });
     }
 }
-

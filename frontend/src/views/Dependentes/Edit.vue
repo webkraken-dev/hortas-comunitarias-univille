@@ -42,8 +42,12 @@
                   placeholder="000.000.000-00"
                   @input="formatCPF"
                   maxlength="14"
+                  :readonly="cpfProtegido"
                   required
                 />
+                <div v-if="cpfProtegido" class="form-text">
+                  <i class="fas fa-lock me-1" aria-hidden="true"></i>CPF protegido: visível por completo só para a gestão da horta ou da associação.
+                </div>
                 <div v-if="errors.cpf" class="invalid-feedback">
                   {{ errors.cpf }}
                 </div>
@@ -68,7 +72,7 @@
               </div>
 
               <div class="mb-3">
-                <label for="carteirista_uuid" class="form-label">Carteirista (Responsável) <span class="text-danger">*</span></label>
+                <label for="carteirista_uuid" class="form-label">Canteirista (Responsável) <span class="text-danger">*</span></label>
                 <select
                   id="carteirista_uuid"
                   v-model="form.carteirista_uuid"
@@ -76,9 +80,9 @@
                   :class="{ 'is-invalid': errors.carteirista_uuid }"
                   required
                 >
-                  <option value="">Selecione um carteirista</option>
-                  <option v-for="carteirista in carteiristas" :key="carteirista.id" :value="carteirista.id">
-                    {{ carteirista.nome }} {{ carteirista.telefone ? `- ${carteirista.telefone}` : '' }}
+                  <option value="">Selecione um canteirista</option>
+                  <option v-for="canteirista in canteiristas" :key="canteirista.id" :value="canteirista.id">
+                    {{ canteirista.nome }} {{ canteirista.telefone ? `- ${canteirista.telefone}` : '' }}
                   </option>
                 </select>
                 <div v-if="errors.carteirista_uuid" class="invalid-feedback">
@@ -117,6 +121,7 @@
 import { reactive, ref, computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter, useRoute } from 'vue-router'
+import { cpfEstaMascarado } from '@/utils/format'
 
 export default {
   name: 'DependentesEdit',
@@ -140,10 +145,11 @@ export default {
       carteirista_uuid: ''
     })
     
-    const carteiristas = computed(() => store.getters['carteiristas/allCarteiristas'])
+    const canteiristas = computed(() => store.getters['canteiristas/allCanteiristas'])
     
     const loading = ref(false)
     const loaded = ref(false)
+    const cpfProtegido = ref(false)
     const errorMessage = ref('')
     
     const validateForm = () => {
@@ -161,7 +167,9 @@ export default {
         isValid = false
       }
       
-      if (!form.cpf || form.cpf.trim() === '') {
+      if (cpfProtegido.value) {
+        // Campo somente leitura: nada a validar
+      } else if (!form.cpf || form.cpf.trim() === '') {
         errors.cpf = 'CPF é obrigatório'
         isValid = false
       } else {
@@ -181,7 +189,7 @@ export default {
       }
       
       if (!form.carteirista_uuid || form.carteirista_uuid === '') {
-        errors.carteirista_uuid = 'Selecione um carteirista'
+        errors.carteirista_uuid = 'Selecione um canteirista'
         isValid = false
       }
       
@@ -189,6 +197,7 @@ export default {
     }
     
     const formatCPF = (event) => {
+      if (cpfProtegido.value) return
       let value = event.target.value.replace(/\D/g, '').substring(0, 11)
       if (value.length > 0) {
         if (value.length <= 3) {
@@ -205,8 +214,8 @@ export default {
     }
     
     onMounted(async () => {
-      // Carregar lista de carteiristas
-      await store.dispatch('carteiristas/fetchCarteiristas')
+      // Carregar lista de canteiristas
+      await store.dispatch('canteiristas/fetchCanteiristas')
       
       const id = route.params.id
       const resp = await store.dispatch('dependentes/fetchDependente', id)
@@ -214,12 +223,13 @@ export default {
       if (resp) {
         form.nome = resp.nome || ''
         form.cpf = resp.cpf || ''
+        cpfProtegido.value = cpfEstaMascarado(form.cpf)
         form.idade = resp.idade || null
         form.carteirista_uuid = resp.carteirista_uuid || ''
         form.ativo = resp.ativo !== undefined ? resp.ativo : true
         
         // Format CPF if it exists
-        if (form.cpf) {
+        if (form.cpf && !cpfProtegido.value) {
           const cpfNumbers = form.cpf.replace(/\D/g, '').substring(0, 11)
           if (cpfNumbers.length > 0) {
             if (cpfNumbers.length <= 3) {
@@ -246,7 +256,9 @@ export default {
       
       loading.value = true
       const id = route.params.id
-      const res = await store.dispatch('dependentes/updateDependente', { id, data: form })
+      const dados = { ...form }
+      if (cpfProtegido.value) delete dados.cpf
+      const res = await store.dispatch('dependentes/updateDependente', { id, data: dados })
       loading.value = false
       
       if (res && res.success === false) {
@@ -258,11 +270,12 @@ export default {
     
     return {
       form,
+      cpfProtegido,
       errors,
       loading,
       loaded,
       errorMessage,
-      carteiristas,
+      canteiristas,
       onSubmit,
       formatCPF
     }

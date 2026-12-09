@@ -87,7 +87,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter, useRoute } from 'vue-router'
-import FormInput from '@/components/FormInput.vue'
+import FormInput from '@/components/common/FormInput.vue'
 
 export default {
   name: 'AssociacoesEdit',

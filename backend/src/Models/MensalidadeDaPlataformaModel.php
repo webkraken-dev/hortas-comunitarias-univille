@@ -9,6 +9,7 @@ class MensalidadeDaPlataformaModel extends Model
     protected $table = 'mensalidades_da_plataforma';
     protected $primaryKey = 'uuid';
     public $incrementing = false;
+    protected $keyType = 'string';
 
     public $timestamps = true;
     const CREATED_AT = 'data_de_criacao';
@@ -17,10 +18,8 @@ class MensalidadeDaPlataformaModel extends Model
     protected $fillable = [
         'uuid',
         'usuario_uuid',
-        'associacao_uuid',
         'valor_em_centavos',
-        'mes_referencia',
-        'plano',
+        'plano_uuid',
         'data_vencimento',
         'data_pagamento',
         'status',
@@ -38,9 +37,9 @@ class MensalidadeDaPlataformaModel extends Model
         return $this->belongsTo(UsuarioModel::class, 'usuario_uuid', 'uuid');
     }
 
-    public function associacao()
+    public function plano()
     {
-        return $this->belongsTo(AssociacaoModel::class, 'associacao_uuid', 'uuid');
+        return $this->belongsTo(PlanoModel::class, 'plano_uuid', 'uuid');
     }
 
     public function usuarioCriador()
