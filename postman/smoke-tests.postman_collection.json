@@ -1556,7 +1556,10 @@
 								"exec": [
 									"pm.test(\"Status code is 201\", function () {\r",
 									"    pm.response.to.have.status(201);\r",
-									"});"
+									"});\r",
+									"\r",
+									"// PUT e DELETE seguintes mexem na permissão criada aqui, não numa do seed\r",
+									"pm.environment.set(\"uuid_de_uma_permissao\", pm.response.json().uuid);"
 								],
 								"type": "text/javascript",
 								"packages": {},
@@ -3011,7 +3014,10 @@
 								"exec": [
 									"pm.test(\"Status code is 201\", function () {\r",
 									"    pm.response.to.have.status(201);\r",
-									"});"
+									"});\r",
+									"\r",
+									"// PUT e DELETE seguintes mexem no vínculo criado aqui, não num do seed\r",
+									"pm.environment.set(\"uuid_de_uma_tupla_permissao_cargo\", pm.response.json().uuid);"
 								],
 								"type": "text/javascript",
 								"packages": {},
@@ -3250,7 +3256,10 @@
 								"exec": [
 									"pm.test(\"Status code is 201\", function () {\r",
 									"    pm.response.to.have.status(201);\r",
-									"});"
+									"});\r",
+									"\r",
+									"// PUT e DELETE seguintes mexem na exceção criada aqui, não numa do seed\r",
+									"pm.environment.set(\"uuid_de_uma_tupla_permissao_excecao\", pm.response.json().uuid);"
 								],
 								"type": "text/javascript",
 								"packages": {},
@@ -3635,8 +3644,8 @@
 							"listen": "test",
 							"script": {
 								"exec": [
-									"pm.test(\"Status code is 500\", function () {\r",
-									"    pm.response.to.have.status(500);\r",
+									"pm.test(\"Status code is 422\", function () {\r",
+									"    pm.response.to.have.status(422);\r",
 									"});"
 								],
 								"type": "text/javascript",
@@ -3975,8 +3984,8 @@
 							"listen": "test",
 							"script": {
 								"exec": [
-									"pm.test(\"Status code is 500\", function () {\r",
-									"    pm.response.to.have.status(500);\r",
+									"pm.test(\"Status code is 422\", function () {\r",
+									"    pm.response.to.have.status(422);\r",
 									"});"
 								],
 								"type": "text/javascript",
@@ -4663,8 +4672,8 @@
 							"listen": "test",
 							"script": {
 								"exec": [
-									"pm.test(\"Status code is 500\", function () {\r",
-									"    pm.response.to.have.status(500);\r",
+									"pm.test(\"Status code is 422\", function () {\r",
+									"    pm.response.to.have.status(422);\r",
 									"});"
 								],
 								"type": "text/javascript",
@@ -5035,8 +5044,8 @@
 							"listen": "test",
 							"script": {
 								"exec": [
-									"pm.test(\"Status code is 500\", function () {\r",
-									"    pm.response.to.have.status(500);\r",
+									"pm.test(\"Status code is 422\", function () {\r",
+									"    pm.response.to.have.status(422);\r",
 									"});"
 								],
 								"type": "text/javascript",
@@ -5339,8 +5348,8 @@
 							"listen": "test",
 							"script": {
 								"exec": [
-									"pm.test(\"Status code is 500\", function () {\r",
-									"    pm.response.to.have.status(500);\r",
+									"pm.test(\"Status code is 422\", function () {\r",
+									"    pm.response.to.have.status(422);\r",
 									"});"
 								],
 								"type": "text/javascript",
@@ -5669,8 +5678,8 @@
 							"listen": "test",
 							"script": {
 								"exec": [
-									"pm.test(\"Status code is 500\", function () {\r",
-									"    pm.response.to.have.status(500);\r",
+									"pm.test(\"Status code is 422\", function () {\r",
+									"    pm.response.to.have.status(422);\r",
 									"});"
 								],
 								"type": "text/javascript",

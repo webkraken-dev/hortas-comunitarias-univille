@@ -10,6 +10,9 @@
 
         $database = require __DIR__ . '/database.php';
         $database($containerBuilder);
+
+        $logger = require __DIR__ . '/logger.php';
+        $logger($containerBuilder);
        
         $usuarioBindings = require __DIR__ . '/usuario_bindings.php';
         $usuarioBindings($containerBuilder);
@@ -80,6 +83,9 @@
 
         $filaDeUsuarioBindings = require __DIR__ . '/fila_de_usuario_bindings.php';
         $filaDeUsuarioBindings($containerBuilder);
+
+        $inventarioBindings = require __DIR__ . '/inventario_bindings.php';
+        $inventarioBindings($containerBuilder);
     }
 
 ?>

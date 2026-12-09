@@ -33,9 +33,12 @@ class PermissaoDoUsuarioService
             $payloadUsuarioLogado['interno'] = true;
         }
         // Obter o cargo_uuid do usuário
-        $cargo_uuid = $payloadUsuarioLogado['cargo_uuid'];
+        $usuario = $this->usuarioService->findByUuid($uuid, $payloadUsuarioLogado);
+        $cargo_uuid = $usuario->cargo_uuid;
         // Obter as permissões do cargo
-        $permissoes_de_cargo = $this->permissaoDeCargoService->findByCargoUuid($cargo_uuid, $payloadUsuarioLogado);
+        $permissoes_de_cargo = $cargo_uuid
+            ? $this->permissaoDeCargoService->findByCargoUuid($cargo_uuid, $payloadUsuarioLogado)
+            : new Collection();
         // Obter as permissões de exceção do usuário
         $permissoes_de_excecao = $this->permissaoDeExcecaoService->findByUserUuid($uuid, $payloadUsuarioLogado);
         // Gerar um array "cru" com todas as permissões
@@ -43,7 +46,7 @@ class PermissaoDoUsuarioService
         
         $permissoes = array_merge($permissoes_de_cargo->all(), $permissoes_de_excecao->all());
         if (!$permissoes) {
-            throw new Exception('Nenhuma permissão para este usuário');
+            return new Collection();
         }
 
         $arrayPermissoes = $this->gerarArrayUuidDePermissoesComStatus($permissoes);
@@ -51,6 +54,8 @@ class PermissaoDoUsuarioService
         $uuidsPermissoes = array_keys(array_filter($arrayPermissoes, function($valor) {
             return $valor === 1;
         }));
+
+        if (!$uuidsPermissoes) return new Collection();
 
         $permissoesCompletas = $this->permissaoService->findAllInUuidList($uuidsPermissoes, $payloadUsuarioLogado);
         // no futuro, dá pra retornar um formato mais otimizado para cachear no Redis ou navegador

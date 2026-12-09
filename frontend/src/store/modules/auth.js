@@ -10,7 +10,8 @@ const state = {
 
 const getters = {
   isAuthenticated: state => state.isAuthenticated,
-  currentUser: state => state.user
+  currentUser: state => state.user,
+  cargoSlug: state => state.user?.cargo_slug || null
 }
 
 const mutations = {
@@ -57,12 +58,10 @@ const actions = {
 
       // Decodificar o token para obter usuario_uuid
       const decoded = jwtDecode(token)
-      console.log('🔑 Token decodificado:', decoded)
 
       // Buscar dados completos do usuário
       try {
         const userResponse = await api.get(`/usuarios/${decoded.usuario_uuid}`)
-        console.log('👤 Dados do usuário:', userResponse.data)
 
         const userData = userResponse.data
         const user = {
@@ -71,6 +70,7 @@ const actions = {
           email: userData.email,
           cargo: userData.cargo?.nome || userData.cargo?.slug || 'Usuário',
           cargo_uuid: decoded.cargo_uuid,
+          cargo_slug: decoded.cargo_slug,
           associacao_uuid: decoded.associacao_uuid,
           horta_uuid: decoded.horta_uuid
         }
@@ -82,7 +82,8 @@ const actions = {
         const user = {
           nome: credentials.email.split('@')[0],
           email: credentials.email,
-          cargo_uuid: decoded.cargo_uuid
+          cargo_uuid: decoded.cargo_uuid,
+          cargo_slug: decoded.cargo_slug
         }
         commit('SET_USER', user)
       }
@@ -118,7 +119,9 @@ const actions = {
       return {
         success: false,
         message: error.message || 'Erro ao realizar cadastro',
-        status: error.status
+        status: error.status,
+        // Em 422 de validação, details traz o erro de cada campo ({ cpf: '...', email: '...' })
+        details: error.data?.details || null
       }
     }
   },

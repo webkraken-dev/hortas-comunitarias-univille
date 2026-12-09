@@ -20,6 +20,10 @@
           <div class="card-label">Ativas</div>
         </div>
         <div class="summary-card">
+          <div class="card-value">{{ agendadasCount }}</div>
+          <div class="card-label">Agendadas</div>
+        </div>
+        <div class="summary-card">
           <div class="card-value">{{ inativasCount }}</div>
           <div class="card-label">Inativas</div>
         </div>
@@ -77,12 +81,12 @@
               </td>
               <td>
                 <span class="badge-prioridade" :class="'prioridade-' + notif.prioridade">
-                  {{ notif.prioridade }}
+                  {{ formatPrioridade(notif.prioridade) }}
                 </span>
               </td>
               <td>
-                <span class="status-badge" :class="notif.ativa ? 'status-ativa' : 'status-inativa'">
-                  {{ notif.ativa ? 'Ativa' : 'Inativa' }}
+                <span class="status-badge" :class="classeStatus(notif)">
+                  {{ nomeStatus(notif) }}
                 </span>
               </td>
               <td class="datas-col">
@@ -93,7 +97,9 @@
                 <div v-else class="text-muted">Sem prazo</div>
               </td>
               <td class="actions-col">
-                <router-link 
+                <span v-if="!podeGerir(notif)" class="text-muted small" title="Só o administrador da plataforma altera um Aviso Geral">—</span>
+                <template v-else>
+                <router-link
                   :to="'/notificacoes/' + notif.id + '/editar'" 
                   class="btn-edit"
                   title="Editar"
@@ -107,6 +113,7 @@
                 >
                   🗑️
                 </button>
+                </template>
               </td>
             </tr>
           </tbody>
@@ -125,7 +132,13 @@
           <div class="text-muted">Acompanhe avisos, manutenções e novidades da horta comunitária</div>
         </div>
         <div>
-          <button class="btn btn-outline-secondary">Marcar todas como lidas</button>
+          <button
+            class="btn btn-outline-secondary"
+            :disabled="!unread || marcandoTodas"
+            @click="onMarkAllRead"
+          >
+            {{ marcandoTodas ? 'Marcando...' : 'Marcar todas como lidas' }}
+          </button>
         </div>
       </div>
 
@@ -143,9 +156,9 @@
       </div>
 
       <div v-else>
-        <div v-if="notificacoes && notificacoes.length">
+        <div v-if="feed.length">
           <NotificacaoItem
-            v-for="n in notificacoes"
+            v-for="n in feed"
             :key="n.id"
             :notificacao="n"
             @mark-read="onMarkRead"
@@ -158,9 +171,11 @@
 </template>
 
 <script>
+import { ehAdmin } from '@/utils/permissoes'
+import { estaVigente } from '@/store/modules/notificacoes'
 import { mapGetters, mapState } from 'vuex'
-import NotificacoesSummary from '@/components/NotificacoesSummary.vue'
-import NotificacaoItem from '@/components/NotificacaoItem.vue'
+import NotificacoesSummary from '@/components/notificacoes/NotificacoesSummary.vue'
+import NotificacaoItem from '@/components/notificacoes/NotificacaoItem.vue'
 
 export default {
   name: 'NotificacoesList',
@@ -168,7 +183,8 @@ export default {
   data() { 
     return { 
       q: '',
-      searchQuery: ''
+      searchQuery: '',
+      marcandoTodas: false
     } 
   },
   computed: {
@@ -176,32 +192,17 @@ export default {
     ...mapState('auth', ['user']),
     
     isAdmin() {
-      // Verifica se é administrador
-      console.log('🔍 Verificando isAdmin:', {
-        user: this.user,
-        cargo: this.user?.cargo,
-        cargo_uuid: this.user?.cargo_uuid
-      })
-      
-      if (!this.user) return false
-      
-      // Verifica pelo cargo (nome ou slug)
-      if (this.user.cargo) {
-        const cargoLower = this.user.cargo.toLowerCase()
-        if (cargoLower.includes('admin') || 
-            cargoLower.includes('administração') ||
-            cargoLower.includes('plataforma')) {
-          return true
-        }
-      }
-      
-      // Fallback: se não tem cargo definido mas tem cargo_uuid, assume como admin temporariamente
-      // (Isso permitirá que o admin veja a interface enquanto ajustamos o backend)
-      return true
+      // Gestão de avisos é só para administradores; o canteirista vê o feed
+      return ehAdmin(this.$store.getters['auth/cargoSlug'])
     },
     
     notificacoes() { 
       return this.allNotificacoes 
+    },
+
+    // Feed do canteirista: só os avisos em vigor (sem expirados nem agendados)
+    feed() {
+      return this.$store.getters['notificacoes/vigentes'] || []
     },
     
     filteredNotificacoes() {
@@ -220,19 +221,25 @@ export default {
     },
     
     ativasCount() {
-      return this.notificacoes?.filter(n => n.ativa === 1 || n.ativa === true).length || 0
+      return this.notificacoes?.filter(n => this.estaAtiva(n)).length || 0
     },
-    
+
+    // Ativas, mas com data de início no futuro
+    agendadasCount() {
+      return this.notificacoes?.filter(n => this.nomeStatus(n) === 'Agendada').length || 0
+    },
+
+    // Desativadas e as que já passaram da data de fim
     inativasCount() {
-      return this.notificacoes?.filter(n => n.ativa === 0 || n.ativa === false).length || 0
+      return this.notificacoes?.filter(n => ['Inativa', 'Expirada'].includes(this.nomeStatus(n))).length || 0
     },
     
     porExpirarCount() {
       const now = new Date()
       const sevenDays = 7 * 24 * 60 * 60 * 1000
       return this.notificacoes?.filter(n => {
-        if (!n.data_fim || !n.ativa) return false
-        const dataFim = new Date(n.data_fim)
+        if (!n.data_fim || !this.estaAtiva(n)) return false
+        const dataFim = new Date(n.data_fim.replace(' ', 'T'))
         const diff = dataFim - now
         return diff > 0 && diff <= sevenDays
       }).length || 0
@@ -243,12 +250,52 @@ export default {
     alerts() { return this.alertsCount }
   },
   methods: {
-    onSearch() { 
+    expirou(n) {
+      return !!n.data_fim && new Date(n.data_fim.replace(' ', 'T')) < new Date()
+    },
+
+    agendada(n) {
+      return !!n.data_inicio && new Date(n.data_inicio.replace(' ', 'T')) > new Date()
+    },
+
+    // Ativa = em vigor agora (mesma regra do sino e do feed)
+    estaAtiva(n) {
+      return estaVigente(n)
+    },
+
+    nomeStatus(n) {
+      if (!(n.ativa === 1 || n.ativa === true)) return 'Inativa'
+      if (this.expirou(n)) return 'Expirada'
+      return this.agendada(n) ? 'Agendada' : 'Ativa'
+    },
+
+    classeStatus(n) {
+      return { Ativa: 'status-ativa', Agendada: 'status-agendada' }[this.nomeStatus(n)] || 'status-inativa'
+    },
+
+    formatPrioridade(p) {
+      return { baixa: 'Baixa', media: 'Média', alta: 'Alta' }[p] || p
+    },
+
+    // Mesma regra da API: Aviso Geral só o admin da plataforma altera; o resto, o admin dentro do escopo
+    podeGerir(n) {
+      return n.tipo !== 'aviso_geral' || this.$store.getters['auth/cargoSlug'] === 'admin_plataforma'
+    },
+
+    onSearch() {
       this.$store.dispatch('notificacoes/fetchNotificacoes', { q: this.q }) 
     },
     
-    onMarkRead(n) { 
-      this.$store.dispatch('notificacoes/markRead', n.id) 
+    async onMarkRead(n) {
+      const result = await this.$store.dispatch('notificacoes/markRead', n.id)
+      if (!result.success) alert('Erro ao marcar como lida: ' + result.message)
+    },
+
+    async onMarkAllRead() {
+      this.marcandoTodas = true
+      const result = await this.$store.dispatch('notificacoes/markAllRead')
+      this.marcandoTodas = false
+      if (!result.success) alert('Erro ao marcar todas como lidas: ' + result.message)
     },
     
     formatTipo(tipo) {
@@ -308,7 +355,7 @@ export default {
 
 .admin-header h2 {
   font-size: 24px;
-  color: #2c3e50;
+  color: var(--gg-texto);
   margin: 0;
 }
 
@@ -334,7 +381,7 @@ export default {
 }
 
 .summary-card {
-  background: white;
+  background: var(--gg-superficie);
   padding: 20px;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
@@ -350,7 +397,7 @@ export default {
 
 .card-label {
   font-size: 14px;
-  color: #7f8c8d;
+  color: var(--gg-texto-suave);
 }
 
 .search-box {
@@ -360,7 +407,7 @@ export default {
 .search-input {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--gg-borda);
   border-radius: 4px;
   font-size: 14px;
 }
@@ -369,11 +416,11 @@ export default {
   text-align: center;
   padding: 40px;
   font-size: 16px;
-  color: #7f8c8d;
+  color: var(--gg-texto-suave);
 }
 
 .table-container {
-  background: white;
+  background: var(--gg-superficie);
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
   overflow-x: auto;
@@ -385,37 +432,37 @@ export default {
 }
 
 .notificacoes-table thead {
-  background: #f8f9fa;
+  background: var(--gg-superficie-2);
 }
 
 .notificacoes-table th {
   padding: 15px;
   text-align: left;
   font-weight: 600;
-  color: #2c3e50;
-  border-bottom: 2px solid #dee2e6;
+  color: var(--gg-texto);
+  border-bottom: 2px solid var(--gg-borda);
 }
 
 .notificacoes-table td {
   padding: 15px;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: 1px solid var(--gg-borda);
   vertical-align: top;
 }
 
 .titulo-col {
   font-weight: 600;
-  color: #2c3e50;
+  color: var(--gg-texto);
   max-width: 200px;
 }
 
 .mensagem-col {
   max-width: 300px;
-  color: #555;
+  color: var(--gg-texto-suave);
 }
 
 .datas-col {
   font-size: 12px;
-  color: #7f8c8d;
+  color: var(--gg-texto-suave);
 }
 
 .datas-col div {
@@ -455,8 +502,8 @@ export default {
 }
 
 .prioridade-baixa {
-  background: #ecf0f1;
-  color: #7f8c8d;
+  background: var(--gg-superficie-2);
+  color: var(--gg-texto-suave);
 }
 
 .prioridade-media {
@@ -480,6 +527,11 @@ export default {
 .status-ativa {
   background: #d4edda;
   color: #155724;
+}
+
+.status-agendada {
+  background: #fff3cd;
+  color: #856404;
 }
 
 .status-inativa {
@@ -510,11 +562,11 @@ export default {
 .no-data {
   text-align: center;
   padding: 40px;
-  color: #7f8c8d;
+  color: var(--gg-texto-suave);
 }
 
 .text-muted {
-  color: #7f8c8d;
+  color: var(--gg-texto-suave);
   font-size: 12px;
 }
 </style>

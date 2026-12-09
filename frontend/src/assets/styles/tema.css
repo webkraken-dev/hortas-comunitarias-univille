@@ -1,0 +1,94 @@
+/*
+  Cores e medidas do sistema, baseadas no protótipo da plataforma (PlataformaFrontEnd v2.1.3).
+  Tudo que é cor passa por estas variáveis, então o tema escuro só redefine os valores.
+*/
+:root,
+[data-bs-theme="light"] {
+  --gg-fundo: #f4f7fc;
+  --gg-superficie: #ffffff;
+  --gg-superficie-2: #f8fafd;
+  --gg-borda: #e2eaf5;
+  --gg-borda-forte: #d6dfed;
+  --gg-texto: #10234d;
+  --gg-texto-2: #24365b;
+  --gg-texto-suave: #526581;
+  --gg-texto-fraco: #8193ad;
+
+  --gg-marca: #2563eb;
+  --gg-marca-escura: #1d4ed8;
+  --gg-marca-clara: #eff6ff;
+  --gg-marca-borda: #bfdbfe;
+
+  --gg-verde: #079844;   --gg-verde-fundo: #e9fbef;  --gg-verde-borda: #c7f1d3;
+  --gg-azul: #0789e8;    --gg-azul-fundo: #eaf5ff;   --gg-azul-borda: #cfe8ff;
+  --gg-laranja: #f59e0b; --gg-laranja-fundo: #fff7e9; --gg-laranja-borda: #ffe6bd;
+  --gg-roxo: #9254df;    --gg-roxo-fundo: #f4efff;   --gg-roxo-borda: #e3d6ff;
+  --gg-vermelho: #e5484d; --gg-vermelho-fundo: #fff0f0;
+
+  --gg-menu-fundo: linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
+  --gg-menu-borda: #dce6f5;
+  --gg-menu-ativo: #e4eeff;
+
+  --gg-sombra: 0 3px 12px rgba(28, 60, 101, 0.05);
+  --gg-raio: 16px;
+  --gg-raio-sm: 12px;
+
+  /* Bootstrap */
+  --bs-body-bg: var(--gg-fundo);
+  --bs-body-color: var(--gg-texto-2);
+  --bs-emphasis-color: var(--gg-texto);
+  --bs-secondary-color: var(--gg-texto-suave);
+  --bs-border-color: var(--gg-borda);
+  --bs-primary: var(--gg-marca);
+  --bs-primary-rgb: 37, 99, 235;
+  --bs-success: var(--gg-verde);
+  --bs-success-rgb: 7, 152, 68;
+  --bs-link-color: var(--gg-marca);
+  --bs-link-color-rgb: 37, 99, 235;
+  --bs-link-hover-color: var(--gg-marca-escura);
+  --bs-border-radius: 12px;
+  --bs-border-radius-lg: 16px;
+  --bs-font-sans-serif: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+[data-bs-theme="dark"] {
+  --gg-fundo: #0b1220;
+  --gg-superficie: #152238;
+  --gg-superficie-2: #1a2942;
+  --gg-borda: #2b3d57;
+  --gg-borda-forte: #3a4f6e;
+  --gg-texto: #e6eefb;
+  --gg-texto-2: #d3deef;
+  --gg-texto-suave: #9eb0c9;
+  --gg-texto-fraco: #7488a6;
+
+  --gg-marca: #5b8def;
+  --gg-marca-escura: #3d74e6;
+  --gg-marca-clara: #1b2f52;
+  --gg-marca-borda: #2c4a7d;
+
+  --gg-verde: #34c27a;   --gg-verde-fundo: #123322;  --gg-verde-borda: #24583b;
+  --gg-azul: #4fb0ff;    --gg-azul-fundo: #122d49;   --gg-azul-borda: #244d73;
+  --gg-laranja: #f7b23b; --gg-laranja-fundo: #3a2a15; --gg-laranja-borda: #61451e;
+  --gg-roxo: #b38cf0;    --gg-roxo-fundo: #2c2045;   --gg-roxo-borda: #4a3471;
+  --gg-vermelho: #ff7b7f; --gg-vermelho-fundo: #3a1c22;
+
+  --gg-menu-fundo: #101b2d;
+  --gg-menu-borda: #26364d;
+  --gg-menu-ativo: #1b2f52;
+
+  --gg-sombra: 0 3px 12px rgba(0, 0, 0, 0.25);
+
+  --bs-body-bg: var(--gg-fundo);
+  --bs-body-color: var(--gg-texto-2);
+  --bs-emphasis-color: var(--gg-texto);
+  --bs-secondary-color: var(--gg-texto-suave);
+  --bs-secondary-bg: var(--gg-superficie-2);
+  --bs-tertiary-bg: var(--gg-superficie-2);
+  --bs-border-color: var(--gg-borda);
+  --bs-primary: var(--gg-marca);
+  --bs-primary-rgb: 91, 141, 239;
+  --bs-link-color: var(--gg-marca);
+  --bs-link-color-rgb: 91, 141, 239;
+  --bs-link-hover-color: #85aaf3;
+}

@@ -6,20 +6,20 @@
     
     <form v-else @submit.prevent="handleSubmit" class="form">
       <div class="form-group">
-        <label for="carteirista">Carteirista <span class="required">*</span></label>
+        <label for="canteirista">Canteirista <span class="required">*</span></label>
         <select
-          id="carteirista"
+          id="canteirista"
           v-model="form.carteirista_uuid"
           class="form-control"
           :class="{ 'is-invalid': errors.carteirista_uuid }"
         >
-          <option value="">Selecione um carteirista</option>
+          <option value="">Selecione um canteirista</option>
           <option 
-            v-for="carteirista in carteiristas" 
-            :key="carteirista.id" 
-            :value="carteirista.id"
+            v-for="canteirista in canteiristas" 
+            :key="canteirista.id" 
+            :value="canteirista.id"
           >
-            {{ carteirista.nome }}{{ carteirista.telefone ? ` - ${carteirista.telefone}` : '' }}
+            {{ canteirista.nome }}{{ canteirista.telefone ? ` - ${canteirista.telefone}` : '' }}
           </option>
         </select>
         <span v-if="errors.carteirista_uuid" class="error-message">{{ errors.carteirista_uuid }}</span>
@@ -120,11 +120,11 @@ export default {
     const loading = ref(true);
     const saving = ref(false);
 
-    const carteiristas = computed(() => store.getters['carteiristas/allCarteiristas']);
+    const canteiristas = computed(() => store.getters['canteiristas/allCanteiristas']);
 
     onMounted(async () => {
       try {
-        await store.dispatch('carteiristas/fetchCarteiristas');
+        await store.dispatch('canteiristas/fetchCanteiristas');
         
         const pagamentoId = route.params.id;
         const resp = await store.dispatch('pagamentos/fetchPagamentoById', pagamentoId);
@@ -150,7 +150,7 @@ export default {
       Object.keys(errors).forEach(key => errors[key] = '');
 
       if (!form.carteirista_uuid) {
-        errors.carteirista_uuid = 'Selecione um carteirista';
+        errors.carteirista_uuid = 'Selecione um canteirista';
         isValid = false;
       }
 
@@ -173,16 +173,12 @@ export default {
     };
 
     const handleSubmit = async () => {
-      console.log('handleSubmit (edit) chamado');
-      console.log('Form data:', form);
       
       if (!validateForm()) {
-        console.log('Validação falhou:', errors);
         return;
       }
 
       saving.value = true;
-      console.log('Saving set to true');
       
       try {
         const pagamentoId = route.params.id;
@@ -194,7 +190,6 @@ export default {
           data_pagamento: form.data_pagamento,
           observacao: form.observacao || null
         };
-        console.log('Payload a ser enviado:', payload);
         
         await store.dispatch('pagamentos/updatePagamento', payload);
 
@@ -205,7 +200,6 @@ export default {
         alert('Erro ao atualizar pagamento: ' + (error.message || 'Erro desconhecido'));
       } finally {
         saving.value = false;
-        console.log('Saving set to false');
       }
     };
 
@@ -218,7 +212,7 @@ export default {
       errors,
       loading,
       saving,
-      carteiristas,
+      canteiristas,
       handleSubmit,
       handleCancel
     };
@@ -235,17 +229,17 @@ export default {
 
 h2 {
   margin-bottom: 24px;
-  color: #333;
+  color: var(--gg-texto);
 }
 
 .loading {
   text-align: center;
   padding: 40px;
-  color: #666;
+  color: var(--gg-texto-suave);
 }
 
 .form {
-  background: white;
+  background: var(--gg-superficie);
   padding: 24px;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
@@ -259,7 +253,7 @@ h2 {
   display: block;
   margin-bottom: 8px;
   font-weight: 500;
-  color: #555;
+  color: var(--gg-texto-suave);
 }
 
 .required {
@@ -269,7 +263,7 @@ h2 {
 .form-control {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--gg-borda);
   border-radius: 4px;
   font-size: 14px;
   transition: border-color 0.2s;
@@ -277,7 +271,7 @@ h2 {
 
 .form-control:focus {
   outline: none;
-  border-color: #4CAF50;
+  border-color: var(--gg-verde);
 }
 
 .form-control.is-invalid {
@@ -314,12 +308,12 @@ h2 {
 }
 
 .btn-primary {
-  background-color: #4CAF50;
+  background-color: var(--gg-verde);
   color: white;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #45a049;
+  background-color: #067d38;
 }
 
 .btn-secondary {
