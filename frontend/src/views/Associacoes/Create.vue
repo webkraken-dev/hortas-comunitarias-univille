@@ -97,7 +97,7 @@
 import { ref, reactive } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
-import FormInput from '@/components/FormInput.vue'
+import FormInput from '@/components/common/FormInput.vue'
 
 export default {
   name: 'AssociacoesCreate',

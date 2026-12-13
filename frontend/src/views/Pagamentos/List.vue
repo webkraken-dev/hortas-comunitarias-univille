@@ -2,7 +2,7 @@
   <div class="pagamentos-list">
     <div class="header">
       <h2>Pagamentos</h2>
-      <button @click="handleCreate" class="btn btn-primary">
+      <button v-if="podeGerenciar" @click="handleCreate" class="btn btn-primary">
         + Novo Pagamento
       </button>
     </div>
@@ -22,7 +22,7 @@
 
     <div v-else-if="pagamentos.length === 0" class="empty-state">
       <p>Nenhum pagamento cadastrado.</p>
-      <button @click="handleCreate" class="btn btn-primary">
+      <button v-if="podeGerenciar" @click="handleCreate" class="btn btn-primary">
         Cadastrar Primeiro Pagamento
       </button>
     </div>
@@ -31,19 +31,29 @@
       <table class="table">
         <thead>
           <tr>
-            <th>Carteirista</th>
+            <th>Pagador</th>
             <th>Telefone</th>
+            <th>Mensalidade</th>
             <th>Valor</th>
             <th>Forma</th>
             <th>Data</th>
             <th>Observação</th>
-            <th>Ações</th>
+            <th v-if="podeGerenciar">Ações</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="pagamento in pagamentos" :key="pagamento.id">
-            <td>{{ pagamento.carteirista_nome || '—' }}</td>
+            <td>{{ pagamento.mensalidade_pagador || pagamento.carteirista_nome || '—' }}</td>
             <td>{{ pagamento.carteirista_telefone || '—' }}</td>
+            <td>
+              <template v-if="pagamento.mensalidade_uuid">
+                Venc. {{ formatDate(pagamento.mensalidade_vencimento) }}
+                <div class="small text-muted">
+                  {{ pagamento.mensalidade_tipo === 'plataforma' ? 'Mensalidade da plataforma' : 'Mensalidade da associação' }}
+                </div>
+              </template>
+              <span v-else class="text-muted">Avulso</span>
+            </td>
             <td class="valor">R$ {{ parseFloat(pagamento.valor).toFixed(2) }}</td>
             <td>
               <span class="badge" :class="getBadgeClass(pagamento.forma_pagamento)">
@@ -52,12 +62,13 @@
             </td>
             <td>{{ formatDate(pagamento.data_pagamento) }}</td>
             <td>{{ pagamento.observacao || '—' }}</td>
-            <td class="actions">
-              <button @click="handleEdit(pagamento.id)" class="btn-icon" title="Editar">
+            <td v-if="podeGerenciar" class="actions">
+              <!-- Pagamento de mensalidade não se edita: estorna e lança de novo -->
+              <button v-if="!pagamento.mensalidade_uuid" @click="handleEdit(pagamento.id)" class="btn-icon" title="Editar">
                 ✏️
               </button>
-              <button @click="handleDelete(pagamento.id)" class="btn-icon" title="Excluir">
-                🗑️
+              <button @click="handleDelete(pagamento)" class="btn-icon" title="Estornar">
+                ↩️
               </button>
             </td>
           </tr>
@@ -81,6 +92,11 @@ export default {
 
     const pagamentos = computed(() => store.getters['pagamentos/allPagamentos'])
 
+    // Só os administradores lançam, editam e excluem; o canteirista apenas consulta os próprios pagamentos.
+    const podeGerenciar = computed(() =>
+      ['admin_plataforma', 'admin_associacao_geral', 'admin_horta_geral'].includes(store.getters['auth/cargoSlug'])
+    )
+
     const totalPaid = computed(() => {
       return pagamentos.value.reduce((sum, p) => sum + (parseFloat(p.valor) || 0), 0)
     })
@@ -103,14 +119,18 @@ export default {
       router.push(`/pagamentos/${id}/editar`)
     }
 
-    const handleDelete = async (id) => {
-      if (!confirm('Deseja realmente excluir este pagamento?')) return
+    // Estorno = exclusão lógica; se o pagamento quitava uma mensalidade, ela volta para em aberto
+    const handleDelete = async (pagamento) => {
+      const aviso = pagamento.mensalidade_uuid
+        ? 'Estornar este pagamento? A mensalidade voltará para "em aberto".'
+        : 'Estornar este pagamento?'
+      if (!confirm(aviso)) return
 
       try {
-        await store.dispatch('pagamentos/deletePagamento', id)
-        alert('Pagamento excluído com sucesso!')
+        await store.dispatch('pagamentos/deletePagamento', pagamento.id)
+        alert('Pagamento estornado.')
       } catch (error) {
-        alert('Erro ao excluir pagamento: ' + (error.message || 'Erro desconhecido'))
+        alert('Erro ao estornar pagamento: ' + (error.message || 'Erro desconhecido'))
       }
     }
 
@@ -126,13 +146,15 @@ export default {
       return forma === 'pix' ? 'badge-pix' : 'badge-dinheiro'
     }
 
+    // Datas chegam como YYYY-MM-DD; new Date() leria como UTC e mostraria o dia anterior no Brasil
     const formatDate = (date) => {
       if (!date) return '—'
-      const d = new Date(date)
-      return d.toLocaleDateString('pt-BR')
+      const [ano, mes, dia] = String(date).substring(0, 10).split('-')
+      return `${dia}/${mes}/${ano}`
     }
 
     return {
+      podeGerenciar,
       loading,
       pagamentos,
       totalPaid,
@@ -161,7 +183,7 @@ export default {
 
 .header h2 {
   margin: 0;
-  color: #333;
+  color: var(--gg-texto);
 }
 
 .summary-cards {
@@ -172,7 +194,7 @@ export default {
 }
 
 .summary-card {
-  background: white;
+  background: var(--gg-superficie);
   padding: 20px;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
@@ -181,7 +203,7 @@ export default {
 .summary-card h3 {
   margin: 0 0 12px 0;
   font-size: 14px;
-  color: #666;
+  color: var(--gg-texto-suave);
   font-weight: 500;
 }
 
@@ -189,24 +211,24 @@ export default {
   margin: 0;
   font-size: 28px;
   font-weight: 600;
-  color: #4CAF50;
+  color: var(--gg-verde);
 }
 
 .loading, .empty-state {
   text-align: center;
   padding: 40px;
-  background: white;
+  background: var(--gg-superficie);
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
 .empty-state p {
   margin-bottom: 16px;
-  color: #666;
+  color: var(--gg-texto-suave);
 }
 
 .table-container {
-  background: white;
+  background: var(--gg-superficie);
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
   overflow-x: auto;
@@ -218,29 +240,29 @@ export default {
 }
 
 .table thead {
-  background-color: #f8f9fa;
+  background-color: var(--gg-superficie-2);
 }
 
 .table th {
   padding: 12px 16px;
   text-align: left;
   font-weight: 600;
-  color: #555;
-  border-bottom: 2px solid #dee2e6;
+  color: var(--gg-texto-suave);
+  border-bottom: 2px solid var(--gg-borda);
 }
 
 .table td {
   padding: 12px 16px;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: 1px solid var(--gg-borda);
 }
 
 .table tbody tr:hover {
-  background-color: #f8f9fa;
+  background-color: var(--gg-superficie-2);
 }
 
 .valor {
   font-weight: 600;
-  color: #4CAF50;
+  color: var(--gg-verde);
 }
 
 .badge {
@@ -276,12 +298,12 @@ export default {
 }
 
 .btn-primary {
-  background-color: #4CAF50;
+  background-color: var(--gg-verde);
   color: white;
 }
 
 .btn-primary:hover {
-  background-color: #45a049;
+  background-color: #067d38;
 }
 
 .btn-icon {

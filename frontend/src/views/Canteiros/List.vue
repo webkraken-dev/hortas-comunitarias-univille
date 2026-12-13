@@ -26,8 +26,8 @@
 <script>
 import { computed, onMounted, ref } from 'vue'
 import { useStore } from 'vuex'
-import CanteirosSummary from '@/components/CanteirosSummary.vue'
-import CanteiroItem from '@/components/CanteiroItem.vue'
+import CanteirosSummary from '@/components/canteiros/CanteirosSummary.vue'
+import CanteiroItem from '@/components/canteiros/CanteiroItem.vue'
 
 export default {
   name: 'CanteirosList',
@@ -38,7 +38,7 @@ export default {
 
     // true = usa dados fake para conseguir mexer na tela sem login/API
     // depois que o login funcionar, troque para false
-    const usarMock = true
+    const usarMock = false
 
     const mockCanteiros = [
       {

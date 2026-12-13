@@ -21,7 +21,7 @@
           required
         >
           <option value="">Selecione o tipo</option>
-          <option value="aviso_geral">Aviso Geral</option>
+          <option v-if="podeAvisoGeral || form.tipo === 'aviso_geral'" value="aviso_geral">Aviso Geral</option>
           <option value="aviso_canteirista">Aviso para Canteirista Específico</option>
           <option value="evento_horta">Evento da Horta</option>
         </select>
@@ -62,11 +62,11 @@
         >
           <option value="">Selecione um canteirista</option>
           <option 
-            v-for="carteirista in carteiristas" 
-            :key="carteirista.id" 
-            :value="carteirista.id"
+            v-for="canteirista in canteiristas" 
+            :key="canteirista.id" 
+            :value="canteirista.id"
           >
-            {{ carteirista.nome }}
+            {{ canteirista.nome }}
           </option>
         </select>
       </div>
@@ -183,7 +183,11 @@ export default {
     }
   },
   computed: {
-    ...mapState('carteiristas', ['carteiristas']),
+    // Aviso Geral é só do administrador da plataforma
+    podeAvisoGeral() {
+      return this.$store.getters['auth/cargoSlug'] === 'admin_plataforma'
+    },
+    ...mapState('canteiristas', ['canteiristas']),
     ...mapState('hortas', ['hortas'])
   },
   async mounted() {
@@ -195,22 +199,20 @@ export default {
     }
     
     await this.loadNotificacao()
-    await this.fetchCarteiristas()
+    await this.fetchCanteiristas()
     await this.fetchHortas()
   },
   methods: {
     ...mapActions('notificacoes', ['fetchNotificacaoById', 'updateNotificacao']),
-    ...mapActions('carteiristas', ['fetchCarteiristas']),
+    ...mapActions('canteiristas', ['fetchCanteiristas']),
     ...mapActions('hortas', ['fetchHortas']),
 
     async loadNotificacao() {
       try {
         this.loading = true
         const id = this.$route.params.id
-        console.log('🔍 Carregando notificação ID:', id)
         
         const response = await this.fetchNotificacaoById(id)
-        console.log('📦 Response completo:', response)
         
         // A store já retorna response.data, que contém { success, data }
         let notificacao = null
@@ -220,7 +222,6 @@ export default {
           notificacao = response
         }
         
-        console.log('✅ Notificação extraída:', notificacao)
         
         if (notificacao) {
           // Preenche o formulário
@@ -232,7 +233,6 @@ export default {
           this.form.prioridade = notificacao.prioridade || 'media'
           this.form.ativa = notificacao.ativa === 1 || notificacao.ativa === true
           
-          console.log('📝 Formulário preenchido:', this.form)
           
           // Converte datas do formato MySQL para datetime-local
           if (notificacao.data_evento) {
@@ -245,11 +245,6 @@ export default {
             this.form.data_fim = this.mysqlToDatetimeLocal(notificacao.data_fim)
           }
           
-          console.log('📅 Datas convertidas:', {
-            data_evento: this.form.data_evento,
-            data_inicio: this.form.data_inicio,
-            data_fim: this.form.data_fim
-          })
         } else {
           this.error = 'Notificação não encontrada'
         }
@@ -332,7 +327,6 @@ export default {
           data.data_evento = this.datetimeLocalToMysql(this.form.data_evento)
         }
 
-        console.log('Atualizando notificação:', data)
 
         const id = this.$route.params.id
         const result = await this.updateNotificacao({ id, data })
@@ -370,7 +364,7 @@ export default {
 
 .page-header h1 {
   font-size: 24px;
-  color: #2c3e50;
+  color: var(--gg-texto);
   margin: 0;
 }
 
@@ -386,7 +380,7 @@ export default {
 }
 
 .notificacao-form {
-  background: white;
+  background: var(--gg-superficie);
   padding: 30px;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
@@ -400,7 +394,7 @@ export default {
   display: block;
   font-weight: 600;
   margin-bottom: 8px;
-  color: #34495e;
+  color: var(--gg-texto);
 }
 
 .form-group input[type="text"],
@@ -409,7 +403,7 @@ export default {
 .form-group textarea {
   width: 100%;
   padding: 10px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--gg-borda);
   border-radius: 4px;
   font-size: 14px;
 }
@@ -422,7 +416,7 @@ export default {
 .form-group small {
   display: block;
   margin-top: 5px;
-  color: #7f8c8d;
+  color: var(--gg-texto-suave);
   font-size: 12px;
 }
 

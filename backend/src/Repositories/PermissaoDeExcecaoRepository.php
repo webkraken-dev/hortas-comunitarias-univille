@@ -32,6 +32,17 @@ class PermissaoDeExcecaoRepository
 
     public function create(array $data): PermissaoDeExcecaoModel
     {
+        // A chave usuário/permissão continua única mesmo após a exclusão lógica.
+        $existente = $this->permissaoDeExcecaoModel
+            ->where('usuario_uuid', $data['usuario_uuid'])
+            ->where('permissao_uuid', $data['permissao_uuid'])
+            ->first();
+        if ($existente) {
+            unset($data['uuid'], $data['usuario_criador_uuid']);
+            $existente->fill(array_merge($data, ['excluido' => 0]));
+            $existente->save();
+            return $existente;
+        }
         return $this->permissaoDeExcecaoModel->create($data);
     }
 

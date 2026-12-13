@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AcessoNegadoException;
 use App\Models\HortaModel;
 use App\Repositories\HortaRepository;
 use Respect\Validation\Validator as v;
@@ -26,10 +27,7 @@ class HortaService
 
     public function findAllWhere(array $condition = [], array $payloadUsuarioLogado = []): Collection
     {
-        return $this->hortaRepository->findAllWhere(array_merge(['excluido' => 0], $condition));
-        
         $cargo = $this->getCargoSlug($payloadUsuarioLogado);
-        
         switch ($cargo) {
             case 'admin_plataforma':
                 return $this->hortaRepository->findAllWhere(array_merge(['excluido' => 0], $condition));
@@ -49,7 +47,7 @@ class HortaService
                 ], $condition));
                 
             default:
-                throw new Exception("Permissão insuficiente | findAllWhere");
+                throw new AcessoNegadoException("Permissão insuficiente | findAllWhere");
         }
     }
     
@@ -61,14 +59,13 @@ class HortaService
         }
         
         $cargo = $this->getCargoSlug($payloadUsuarioLogado);
-        
         switch ($cargo) {
             case 'admin_plataforma':
                 return $horta;
                 
             case 'admin_associacao_geral':
                 if ($horta->associacao_vinculada_uuid !== $payloadUsuarioLogado['associacao_uuid']) {
-                    throw new Exception("Você não tem permissão para acessar esta horta");
+                    throw new AcessoNegadoException("Você não tem permissão para acessar esta horta");
                 }
                 return $horta;
                 
@@ -76,16 +73,21 @@ class HortaService
             case 'canteirista':
             case 'dependente':
                 if ($horta->uuid !== $payloadUsuarioLogado['horta_uuid']) {
-                    throw new Exception("Você não tem permissão para acessar esta horta");
+                    throw new AcessoNegadoException("Você não tem permissão para acessar esta horta");
                 }
                 return $horta;
                 
             default:
-                throw new Exception("Permissão insuficiente | findByUuid");
+                throw new AcessoNegadoException("Permissão insuficiente | findByUuid");
         }
     }
 
     public function create(array $data, array $payloadUsuarioLogado): HortaModel
+    {
+        return \Illuminate\Database\Capsule\Manager::connection()->transaction(fn() => $this->createWithEndereco($data, $payloadUsuarioLogado));
+    }
+
+    private function createWithEndereco(array $data, array $payloadUsuarioLogado): HortaModel
     {
         
         $cargo = $this->getCargoSlug($payloadUsuarioLogado);
@@ -98,12 +100,12 @@ class HortaService
             case 'admin_associacao_geral':
                 // Só pode criar horta para sua própria associação
                 if (!empty($data['associacao_vinculada_uuid']) && $data['associacao_vinculada_uuid'] !== $payloadUsuarioLogado['associacao_uuid']) {
-                    throw new Exception("Você só pode criar hortas para sua própria associação");
+                    throw new AcessoNegadoException("Você só pode criar hortas para sua própria associação");
                 }
                 break;
                 
             default:
-                throw new Exception("Permissão insuficiente 0,1 | create");
+                throw new AcessoNegadoException("Permissão insuficiente 0,1 | create");
         }
         
         
@@ -126,7 +128,19 @@ class HortaService
             unset($data['responsavel']);
         }
         
-        // Remover campo localizacao que não existe no banco (vem do endereco)
+        if (empty($data['associacao_vinculada_uuid'])) {
+            throw new \InvalidArgumentException('Selecione uma associação para a horta.');
+        }
+        $this->associacaoService->findByUuid($data['associacao_vinculada_uuid'], $payloadUsuarioLogado);
+        if (empty($data['endereco_uuid'])) {
+            if (empty(trim($data['localizacao'] ?? ''))) throw new \InvalidArgumentException('Localização é obrigatória.');
+            $endereco = \App\Models\EnderecoModel::create([
+                'uuid' => Uuid::uuid4()->toString(),
+                'logradouro' => $data['localizacao'],
+                'usuario_criador_uuid' => $payloadUsuarioLogado['usuario_uuid'],
+            ]);
+            $data['endereco_uuid'] = $endereco->uuid;
+        }
         unset($data['localizacao']);
         
         // Validação mínima - apenas nome é obrigatório (após o mapeamento)
@@ -147,36 +161,7 @@ class HortaService
         $data['usuario_alterador_uuid'] =  $payloadUsuarioLogado['usuario_uuid'];
         $data['excluido'] = 0;
         
-        // Usar endereco padrão se não fornecido (temporário para desenvolvimento)
-        if (!isset($data['endereco_uuid'])) {
-            $data['endereco_uuid'] = 'f09aa8ad-b6df-11f0-bc8f-ea87c263dbd8'; // Endereço padrão das seeds
-        }
-        
-        // Usar associação do usuário logado se não fornecido
-        if (!isset($data['associacao_vinculada_uuid'])) {
-            $data['associacao_vinculada_uuid'] = $payloadUsuarioLogado['associacao_uuid'] ?? '226d08c0-b6e0-11f0-89ef-7af5a37cd6d7';
-        }
-
-        // Validações opcionais
-        
-        if (!empty($data['associacao_vinculada_uuid'])){
-            try {
-                $this->associacaoService->findByUuid($data['associacao_vinculada_uuid'], $payloadUsuarioLogado);
-            } catch (\Exception $e) {
-                // Associação não encontrada ou sem permissão, remover do data
-                unset($data['associacao_vinculada_uuid']);
-            }
-        }
-
-        if (!empty($data['endereco_uuid'])) {
-            try {
-                $this->enderecoService->findByUuid($data['endereco_uuid'], $payloadUsuarioLogado);
-            } catch (\Exception $e) {
-                // Endereço não encontrado, remover do data
-                unset($data['endereco_uuid']);
-            }
-        }
-        
+        $this->enderecoService->findByUuid($data['endereco_uuid'], $payloadUsuarioLogado);
 
         $horta = $this->hortaRepository->create($data);
         
@@ -201,21 +186,27 @@ class HortaService
             case 'admin_associacao_geral':
                 // Só pode editar hortas da sua associação
                 if ($horta->associacao_vinculada_uuid !== $payloadUsuarioLogado['associacao_uuid']) {
-                    throw new Exception("Você não tem permissão para editar esta horta");
+                    throw new AcessoNegadoException("Você não tem permissão para editar esta horta");
                 }
                 break;
                 
             case 'admin_horta_geral':
                 // Só pode editar sua própria horta
                 if ($horta->uuid !== $payloadUsuarioLogado['horta_uuid']) {
-                    throw new Exception("Você não tem permissão para editar esta horta");
+                    throw new AcessoNegadoException("Você não tem permissão para editar esta horta");
                 }
                 break;
                 
             default:
-                throw new Exception("Permissão insuficiente 0,1,2 | update");
+                throw new AcessoNegadoException("Permissão insuficiente 0,1,2 | update");
         }
-        
+
+        // Só o admin da plataforma muda a horta de associação
+        if ($cargo !== 'admin_plataforma' && !empty($data['associacao_vinculada_uuid'])
+            && $data['associacao_vinculada_uuid'] !== $horta->associacao_vinculada_uuid) {
+            throw new AcessoNegadoException("Você não pode mudar a horta de associação");
+        }
+
         
         // Mapeamento de campos do frontend para o backend
         if (isset($data['nome']) && !isset($data['nome_da_horta'])) {
@@ -234,7 +225,11 @@ class HortaService
         }
         
         // Remover campos que não existem no banco
-        unset($data['localizacao']); // Vem do endereço, não da horta
+        if (isset($data['localizacao'])) {
+            if (trim($data['localizacao']) === '') throw new \InvalidArgumentException('Localização é obrigatória.');
+            $this->enderecoService->update($horta->endereco_uuid, ['logradouro' => $data['localizacao']], $payloadUsuarioLogado);
+        }
+        unset($data['localizacao']);
         unset($data['id']); // Remover o ID do frontend
         
         // Validação simplificada
@@ -269,19 +264,19 @@ class HortaService
             case 'admin_associacao_geral':
                 // Só pode deletar hortas da sua associação
                 if ($horta->associacao_vinculada_uuid !== $payloadUsuarioLogado['associacao_uuid']) {
-                    throw new Exception("Você não tem permissão para deletar esta horta");
+                    throw new AcessoNegadoException("Você não tem permissão para deletar esta horta");
                 }
                 break;
                 
             case 'admin_horta_geral':
                 // Só pode deletar sua própria horta
                 if ($horta->uuid !== $payloadUsuarioLogado['horta_uuid']) {
-                    throw new Exception("Você não tem permissão para deletar esta horta");
+                    throw new AcessoNegadoException("Você não tem permissão para deletar esta horta");
                 }
                 break;
                 
             default:
-                throw new Exception("Permissão insuficiente 0,1,2 | delete");
+                throw new AcessoNegadoException("Permissão insuficiente 0,1,2 | delete");
         }
         
 

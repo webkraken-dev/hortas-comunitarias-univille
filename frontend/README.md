@@ -65,44 +65,51 @@ NODE_ENV=development
 
 ```
 frontend/
-├── public/              # Arquivos públicos estáticos
-│   └── index.html
+├── public/                  # Arquivos públicos (index.html, ícone)
 ├── src/
-│   ├── assets/          # Imagens, fontes, CSS
-│   │   └── main.css
-│   ├── components/      # Componentes reutilizáveis
-│   │   ├── Navbar.vue
-│   │   ├── FormInput.vue
-│   │   └── ...
-│   ├── router/          # Configuração de rotas Vue Router
-│   │   └── index.js
-│   ├── services/        # Camada de comunicação com API
-│   │   ├── api.js                    # Cliente HTTP base (Axios)
-│   │   ├── auth.service.js           # Autenticação
-│   │   ├── associacoes.service.js    # CRUD Associações
-│   │   ├── hortas.service.js         # CRUD Hortas
-│   │   ├── canteiros.service.js      # CRUD Canteiros
-│   │   └── ...
-│   ├── store/           # Gerenciamento de estado Vuex
-│   │   ├── index.js
-│   │   └── modules/
-│   │       ├── auth.js               # Estado de autenticação
-│   │       ├── associacoes.js        # Estado de associações
-│   │       ├── hortas.js             # Estado de hortas
-│   │       └── ...
-│   ├── views/           # Páginas/Views da aplicação
-│   │   ├── Home.vue
-│   │   ├── Login.vue
-│   │   ├── Associacoes/
-│   │   ├── Hortas/
-│   │   └── ...
-│   ├── App.vue          # Componente raiz
-│   └── main.js          # Entry point
-├── .env                 # Variáveis de ambiente (criar)
-├── .env.example         # Exemplo de variáveis
-├── package.json
-└── vite.config.js
+│   ├── assets/styles/
+│   │   ├── tema.css         # Cores do sistema (tema claro e escuro)
+│   │   └── base.css         # Ajustes nos componentes do Bootstrap (botões, tabelas, formulários)
+│   ├── config/
+│   │   ├── app.js           # Nome do sistema e textos fixos
+│   │   └── menu.js          # Itens do menu lateral, por seção
+│   ├── composables/
+│   │   ├── useMenu.js       # Menu filtrado pelo perfil logado
+│   │   └── useTema.js       # Tema claro, escuro ou automático
+│   ├── layouts/
+│   │   └── AppLayout.vue    # Menu lateral + barra superior + conteúdo da página
+│   ├── components/
+│   │   ├── layout/          # AppSidebar, AppTopbar, ThemeSelector, NotificationBell
+│   │   ├── dashboard/       # KpiCard, PainelCard, GraficoRosca
+│   │   ├── common/          # FormInput, AvisoAcessoNegado
+│   │   ├── canteiros/
+│   │   ├── dependentes/
+│   │   ├── inventario/
+│   │   └── notificacoes/
+│   ├── router/index.js      # Rotas e quem pode abrir cada uma (meta.roles)
+│   ├── services/            # Chamadas à API (um arquivo por recurso)
+│   ├── store/               # Estado Vuex (um módulo por recurso)
+│   ├── utils/               # Permissões, formatação, documentos
+│   ├── views/               # Páginas, uma pasta por módulo
+│   │   ├── Auth/            # Login e Cadastro
+│   │   ├── Dashboard/       # Visão geral (página inicial)
+│   │   ├── Perfil/
+│   │   ├── Associacoes/, Hortas/, Canteiros/, Canteiristas/, Dependentes/
+│   │   ├── Inventario/, Pagamentos/, Mensalidades/, MensalidadesAssociacao/, Planos/
+│   │   └── Notificacoes/, Usuarios/
+│   ├── App.vue              # Usa o AppLayout nas páginas internas; login e cadastro ocupam a tela toda
+│   └── main.js
+├── .env.example
+└── package.json
 ```
+
+### Visual
+
+O layout segue o protótipo da plataforma: menu lateral por perfil, barra superior com busca de páginas, seletor de tema e notificações, e um painel inicial com indicadores.
+
+- **Cores:** ficam em `src/assets/styles/tema.css`, como variáveis `--gg-*`. Para criar uma tela nova, use essas variáveis em vez de cores fixas, assim ela funciona no tema escuro.
+- **Menu lateral:** para adicionar uma página, crie a rota em `router/index.js` com `meta.roles` e o item em `config/menu.js`. O item só aparece para os perfis que a rota libera.
+- **Tema escuro:** usa o `data-bs-theme` do Bootstrap 5.3. A escolha fica salva no navegador.
 
 ---
 

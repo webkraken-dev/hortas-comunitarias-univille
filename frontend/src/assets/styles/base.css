@@ -1,0 +1,267 @@
+/*
+  Ajustes globais nos componentes do Bootstrap para seguir o visual do protótipo.
+  Valem para todas as telas, inclusive as que já existiam antes do layout novo.
+*/
+html, body {
+  background: var(--gg-fundo);
+}
+
+body {
+  font-size: 14px;
+  color: var(--gg-texto-2);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  color: var(--gg-texto);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+h1, .h1 { font-size: 1.75rem; }
+h2, .h2 { font-size: 1.5rem; }
+
+.text-muted { color: var(--gg-texto-suave) !important; }
+
+/* Cartões */
+.card {
+  --bs-card-bg: var(--gg-superficie);
+  --bs-card-border-color: var(--gg-borda);
+  --bs-card-border-radius: var(--gg-raio);
+  --bs-card-inner-border-radius: calc(var(--gg-raio) - 1px);
+  --bs-card-cap-bg: var(--gg-superficie-2);
+  box-shadow: var(--gg-sombra);
+}
+
+.shadow-sm { box-shadow: var(--gg-sombra) !important; }
+
+/* Botões */
+.btn {
+  --bs-btn-font-weight: 700;
+  --bs-btn-border-radius: var(--gg-raio-sm);
+  --bs-btn-padding-x: 1rem;
+  --bs-btn-padding-y: 0.55rem;
+  --bs-btn-font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.btn-sm {
+  --bs-btn-padding-x: 0.7rem;
+  --bs-btn-padding-y: 0.3rem;
+  --bs-btn-font-size: 0.8rem;
+  --bs-btn-border-radius: 10px;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--gg-marca);
+  --bs-btn-border-color: var(--gg-marca);
+  --bs-btn-hover-bg: var(--gg-marca-escura);
+  --bs-btn-hover-border-color: var(--gg-marca-escura);
+  --bs-btn-active-bg: var(--gg-marca-escura);
+  --bs-btn-active-border-color: var(--gg-marca-escura);
+  --bs-btn-disabled-bg: var(--gg-marca);
+  --bs-btn-disabled-border-color: var(--gg-marca);
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18);
+}
+
+.btn-success {
+  --bs-btn-bg: var(--gg-verde);
+  --bs-btn-border-color: var(--gg-verde);
+  --bs-btn-hover-bg: #067d38;
+  --bs-btn-hover-border-color: #067d38;
+  --bs-btn-active-bg: #067d38;
+  --bs-btn-active-border-color: #067d38;
+  --bs-btn-disabled-bg: var(--gg-verde);
+  --bs-btn-disabled-border-color: var(--gg-verde);
+  box-shadow: 0 4px 10px rgba(7, 152, 68, 0.18);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--gg-marca);
+  --bs-btn-border-color: var(--gg-marca-borda);
+  --bs-btn-hover-bg: var(--gg-marca-clara);
+  --bs-btn-hover-color: var(--gg-marca);
+  --bs-btn-hover-border-color: var(--gg-marca);
+  --bs-btn-active-bg: var(--gg-marca-clara);
+  --bs-btn-active-color: var(--gg-marca);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--gg-verde);
+  --bs-btn-border-color: var(--gg-verde-borda);
+  --bs-btn-hover-bg: var(--gg-verde-fundo);
+  --bs-btn-hover-color: var(--gg-verde);
+  --bs-btn-hover-border-color: var(--gg-verde);
+  --bs-btn-active-bg: var(--gg-verde-fundo);
+  --bs-btn-active-color: var(--gg-verde);
+}
+
+.btn-outline-secondary,
+.btn-light,
+.btn-secondary {
+  --bs-btn-color: var(--gg-texto-2);
+  --bs-btn-bg: var(--gg-superficie);
+  --bs-btn-border-color: var(--gg-borda-forte);
+  --bs-btn-hover-color: var(--gg-texto);
+  --bs-btn-hover-bg: var(--gg-superficie-2);
+  --bs-btn-hover-border-color: var(--gg-borda-forte);
+  --bs-btn-active-bg: var(--gg-superficie-2);
+  --bs-btn-active-color: var(--gg-texto);
+}
+
+.btn-outline-danger {
+  --bs-btn-border-color: #f3c4c6;
+}
+
+/* Formulários */
+.form-control,
+.form-select {
+  border-radius: var(--gg-raio-sm);
+  border-color: var(--gg-borda);
+  background-color: var(--gg-superficie);
+  color: var(--gg-texto);
+  padding: 0.6rem 0.85rem;
+  font-size: 0.875rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--gg-marca);
+  box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.15);
+}
+
+.form-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gg-texto-suave);
+  margin-bottom: 0.35rem;
+}
+
+.form-check-input:checked {
+  background-color: var(--gg-marca);
+  border-color: var(--gg-marca);
+}
+
+.input-group-text {
+  border-radius: var(--gg-raio-sm);
+  border-color: var(--gg-borda);
+  background: var(--gg-superficie-2);
+  color: var(--gg-texto-suave);
+}
+
+/* Tabelas */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--gg-texto-2);
+  --bs-table-border-color: var(--gg-borda);
+  --bs-table-hover-bg: var(--gg-superficie-2);
+  --bs-table-striped-bg: var(--gg-superficie-2);
+  margin-bottom: 0;
+  vertical-align: middle;
+}
+
+.table > thead > tr > th,
+.table > thead > tr > td {
+  background: var(--gg-superficie-2) !important;
+  color: var(--gg-texto-suave) !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom-width: 1px;
+  padding: 0.85rem 1rem;
+  white-space: nowrap;
+}
+
+.table > tbody > tr > td {
+  padding: 0.85rem 1rem;
+}
+
+.table-responsive {
+  background: var(--gg-superficie);
+  border: 1px solid var(--gg-borda);
+  border-radius: var(--gg-raio);
+  box-shadow: var(--gg-sombra);
+}
+
+.card .table-responsive {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* Etiquetas */
+.badge {
+  border-radius: 999px;
+  font-weight: 700;
+  padding: 0.38em 0.75em;
+}
+
+/* Alertas */
+.alert {
+  border-radius: var(--gg-raio-sm);
+  font-size: 0.875rem;
+}
+
+/* Janelas (modais) no estilo do protótipo: cabeçalho escuro */
+.modal-content {
+  border: 1px solid var(--gg-borda);
+  border-radius: var(--gg-raio);
+  overflow: hidden;
+  background: var(--gg-superficie);
+}
+
+.modal-header {
+  background: #0f172a;
+  color: #fff;
+  border-bottom: 0;
+}
+
+.modal-header .modal-title,
+.modal-header h5 {
+  color: #fff;
+  font-size: 1rem;
+}
+
+.modal-header .btn-close {
+  filter: invert(1) grayscale(1) brightness(2);
+}
+
+.modal-footer {
+  border-top-color: var(--gg-borda);
+}
+
+/* Listas e paginação */
+.list-group {
+  --bs-list-group-bg: var(--gg-superficie);
+  --bs-list-group-border-color: var(--gg-borda);
+  --bs-list-group-border-radius: var(--gg-raio-sm);
+}
+
+.page-link {
+  color: var(--gg-marca);
+  border-color: var(--gg-borda);
+}
+
+.spinner-border {
+  color: var(--gg-marca);
+}
+
+/* As telas antigas usam "container mt-4/mt-5": dentro do layout novo, o espaço de cima já vem do layout */
+.gg-conteudo > .container,
+.gg-conteudo > div > .container,
+.gg-conteudo > .container-fluid,
+.gg-conteudo > div > .container-fluid {
+  max-width: 1400px;
+  padding-left: 0;
+  padding-right: 0;
+  margin-top: 0 !important;
+}
+
+.spinner-border:not(.spinner-border-sm) {
+  width: 3rem;
+  height: 3rem;
+}

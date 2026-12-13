@@ -6,12 +6,26 @@ const state = {
   error: null
 }
 
+// Aviso em vigor agora: ativo, já começou e ainda não terminou.
+// A API devolve também os expirados e os agendados (a gestão precisa deles),
+// mas o sino, o painel e o feed do canteirista só mostram os vigentes.
+const paraData = v => (v ? new Date(String(v).replace(' ', 'T')) : null)
+export function estaVigente(n, agora = new Date()) {
+  if (!(n.ativa === 1 || n.ativa === true)) return false
+  const inicio = paraData(n.data_inicio)
+  const fim = paraData(n.data_fim)
+  return (!inicio || inicio <= agora) && (!fim || fim >= agora)
+}
+
 const getters = {
   allNotificacoes: s => s.notificacoes,
-  unreadCount: s => s.notificacoes.filter(n => !n.lida).length,
-  thisWeekCount: s =>
-    s.notificacoes.filter(() => /* naive: created_at within 7 days */ true)
-      .length,
+  vigentes: s => s.notificacoes.filter(n => estaVigente(n)),
+  unreadCount: s => s.notificacoes.filter(n => estaVigente(n) && !n.lida).length,
+  // Avisos em vigor que começaram nos últimos 7 dias
+  thisWeekCount: s => {
+    const semanaPassada = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    return s.notificacoes.filter(n => estaVigente(n) && paraData(n.data_inicio) >= semanaPassada).length
+  },
   alertsCount: s => s.notificacoes.filter(n => n.type === 'alerta').length,
   isLoading: s => s.loading
 }
@@ -79,10 +93,7 @@ const actions = {
     try {
       commit('SET_LOADING', true)
       commit('SET_ERROR', null)
-      console.log('🔍 Store: Buscando notificação ID:', id)
       const response = await notificacoesService.getNotificacao(id)
-      console.log('📦 Store: Response do service:', response)
-      console.log('📊 Store: Response.data:', response.data)
       return response.data
     } catch (err) {
       console.error('❌ Store: Erro ao buscar:', err)
@@ -96,7 +107,6 @@ const actions = {
   async createNotificacao({ dispatch }, data) {
     try {
       const response = await notificacoesService.createNotificacao(data)
-      console.log('Notificação criada:', response)
       // Recarrega a lista após criar
       await dispatch('fetchNotificacoes')
       return { success: true, data: response }
@@ -109,7 +119,6 @@ const actions = {
   async updateNotificacao({ dispatch }, { id, data }) {
     try {
       const response = await notificacoesService.updateNotificacao(id, data)
-      console.log('Notificação atualizada:', response)
       // Recarrega a lista após atualizar
       await dispatch('fetchNotificacoes')
       return { success: true, data: response }

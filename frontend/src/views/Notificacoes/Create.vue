@@ -13,8 +13,8 @@
           :class="{ 'is-invalid': errors.tipo }"
         >
           <option value="">Selecione o tipo</option>
-          <option value="aviso_geral">Aviso Geral</option>
-          <option value="aviso_canteirista">Aviso para Carteirista Específico</option>
+          <option v-if="podeAvisoGeral" value="aviso_geral">Aviso Geral</option>
+          <option value="aviso_canteirista">Aviso para Canteirista Específico</option>
           <option value="evento_horta">Evento da Horta</option>
         </select>
         <span v-if="errors.tipo" class="error-message">{{ errors.tipo }}</span>
@@ -47,22 +47,22 @@
         <span v-if="errors.mensagem" class="error-message">{{ errors.mensagem }}</span>
       </div>
 
-      <!-- Campo Carteirista (apenas para aviso_canteirista) -->
+      <!-- Campo Canteirista (apenas para aviso_canteirista) -->
       <div v-if="form.tipo === 'aviso_canteirista'" class="form-group">
-        <label for="carteirista">Carteirista <span class="required">*</span></label>
+        <label for="canteirista">Canteirista <span class="required">*</span></label>
         <select
-          id="carteirista"
+          id="canteirista"
           v-model="form.carteirista_uuid"
           class="form-control"
           :class="{ 'is-invalid': errors.carteirista_uuid }"
         >
-          <option value="">Selecione um carteirista</option>
+          <option value="">Selecione um canteirista</option>
           <option 
-            v-for="carteirista in carteiristas" 
-            :key="carteirista.id" 
-            :value="carteirista.id"
+            v-for="canteirista in canteiristas" 
+            :key="canteirista.id" 
+            :value="canteirista.id"
           >
-            {{ carteirista.nome }}{{ carteirista.telefone ? ` - ${carteirista.telefone}` : '' }}
+            {{ canteirista.nome }}{{ canteirista.telefone ? ` - ${canteirista.telefone}` : '' }}
           </option>
         </select>
         <span v-if="errors.carteirista_uuid" class="error-message">{{ errors.carteirista_uuid }}</span>
@@ -171,6 +171,19 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
 
+// Data/hora local no formato do campo datetime-local (YYYY-MM-DDTHH:mm), sem converter para UTC
+function agoraLocal() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+// "2026-12-12T09:00" -> "2026-12-12 09:00:00" (mantém o horário que a pessoa digitou)
+function paraMysql(valor) {
+  if (!valor) return null;
+  const s = valor.replace('T', ' ');
+  return s.length === 16 ? s + ':00' : s;
+}
+
 export default {
   name: 'CreateNotificacao',
   setup() {
@@ -186,7 +199,7 @@ export default {
       data_evento: '',
       prioridade: 'media',
       ativa: true,
-      data_inicio: new Date().toISOString().slice(0, 16),
+      data_inicio: agoraLocal(),
       data_fim: ''
     });
 
@@ -202,11 +215,13 @@ export default {
 
     const loading = ref(false);
 
-    const carteiristas = computed(() => store.getters['carteiristas/allCarteiristas']);
+    const canteiristas = computed(() => store.getters['canteiristas/allCanteiristas']);
     const hortas = computed(() => store.getters['hortas/allHortas']);
+    // Aviso Geral é só do administrador da plataforma
+    const podeAvisoGeral = computed(() => store.getters['auth/cargoSlug'] === 'admin_plataforma');
 
     onMounted(async () => {
-      await store.dispatch('carteiristas/fetchCarteiristas');
+      await store.dispatch('canteiristas/fetchCanteiristas');
       await store.dispatch('hortas/fetchHortas');
     });
 
@@ -243,7 +258,7 @@ export default {
       }
 
       if (form.tipo === 'aviso_canteirista' && !form.carteirista_uuid) {
-        errors.carteirista_uuid = 'Selecione um carteirista';
+        errors.carteirista_uuid = 'Selecione um canteirista';
         isValid = false;
       }
 
@@ -261,16 +276,12 @@ export default {
     };
 
     const handleSubmit = async () => {
-      console.log('handleSubmit chamado');
-      console.log('Form data:', form);
       
       if (!validateForm()) {
-        console.log('Validação falhou:', errors);
         return;
       }
 
       loading.value = true;
-      console.log('Loading set to true');
       
       try {
         const payload = {
@@ -279,8 +290,8 @@ export default {
           mensagem: form.mensagem,
           prioridade: form.prioridade,
           ativa: form.ativa ? 1 : 0,
-          data_inicio: form.data_inicio ? new Date(form.data_inicio).toISOString().slice(0, 19).replace('T', ' ') : null,
-          data_fim: form.data_fim ? new Date(form.data_fim).toISOString().slice(0, 19).replace('T', ' ') : null,
+          data_inicio: paraMysql(form.data_inicio),
+          data_fim: paraMysql(form.data_fim),
         };
 
         if (form.tipo === 'aviso_canteirista') {
@@ -290,11 +301,10 @@ export default {
         if (form.tipo === 'evento_horta') {
           payload.horta_uuid = form.horta_uuid;
           if (form.data_evento) {
-            payload.data_evento = new Date(form.data_evento).toISOString().slice(0, 19).replace('T', ' ');
+            payload.data_evento = paraMysql(form.data_evento);
           }
         }
 
-        console.log('Payload a ser enviado:', payload);
         
         await store.dispatch('notificacoes/createNotificacao', payload);
 
@@ -305,7 +315,6 @@ export default {
         alert('Erro ao criar notificação: ' + (error.message || 'Erro desconhecido'));
       } finally {
         loading.value = false;
-        console.log('Loading set to false');
       }
     };
 
@@ -314,10 +323,11 @@ export default {
     };
 
     return {
+      podeAvisoGeral,
       form,
       errors,
       loading,
-      carteiristas,
+      canteiristas,
       hortas,
       handleTipoChange,
       handleSubmit,
@@ -336,11 +346,11 @@ export default {
 
 h2 {
   margin-bottom: 24px;
-  color: #333;
+  color: var(--gg-texto);
 }
 
 .form {
-  background: white;
+  background: var(--gg-superficie);
   padding: 24px;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0,0,0,0.1);
@@ -360,7 +370,7 @@ h2 {
   display: block;
   margin-bottom: 8px;
   font-weight: 500;
-  color: #555;
+  color: var(--gg-texto-suave);
 }
 
 .required {
@@ -370,7 +380,7 @@ h2 {
 .form-control {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--gg-borda);
   border-radius: 4px;
   font-size: 14px;
   transition: border-color 0.2s;
@@ -378,7 +388,7 @@ h2 {
 
 .form-control:focus {
   outline: none;
-  border-color: #4CAF50;
+  border-color: var(--gg-verde);
 }
 
 .form-control.is-invalid {
@@ -421,12 +431,12 @@ h2 {
 }
 
 .btn-primary {
-  background-color: #4CAF50;
+  background-color: var(--gg-verde);
   color: white;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #45a049;
+  background-color: #067d38;
 }
 
 .btn-secondary {

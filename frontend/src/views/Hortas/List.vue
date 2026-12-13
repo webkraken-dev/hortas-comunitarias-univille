@@ -2,7 +2,7 @@
   <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2>Hortas</h2>
-      <router-link to="/hortas/criar" class="btn btn-success">
+      <router-link v-if="podeCriar" to="/hortas/criar" class="btn btn-success">
         + Nova Horta
       </router-link>
     </div>
@@ -14,7 +14,7 @@
     </div>
     
     <div v-else-if="hortas.length === 0" class="alert alert-info">
-      Nenhuma horta cadastrada. Clique em "Nova Horta" para começar.
+      Nenhuma horta cadastrada.<template v-if="podeCriar"> Clique em "Nova Horta" para começar.</template>
     </div>
     
     <div v-else class="table-responsive">
@@ -42,12 +42,14 @@
             <td>{{ h.responsavel || '-' }}</td>
             <td>
               <router-link 
+                v-if="podeEditar"
                 :to="`/hortas/${h.id}/editar`"
                 class="btn btn-sm btn-primary me-2"
               >
                 Editar
               </router-link>
               <button 
+                v-if="podeExcluir"
                 @click="confirmDelete(h)"
                 class="btn btn-sm btn-danger"
               >
@@ -64,6 +66,7 @@
 <script>
 import { computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
+import { podeFazer } from '@/utils/permissoes'
 
 export default {
   name: 'HortasList',
@@ -72,6 +75,12 @@ export default {
     
     const hortas = computed(() => store.getters['hortas/allHortas'])
     const isLoading = computed(() => store.getters['hortas/isLoading'])
+
+    // Só a associação (e a plataforma) cadastra, edita e exclui hortas
+    const cargo = computed(() => store.getters['auth/cargoSlug'])
+    const podeCriar = computed(() => podeFazer(cargo.value, 'hortas', 'criar'))
+    const podeEditar = computed(() => podeFazer(cargo.value, 'hortas', 'editar'))
+    const podeExcluir = computed(() => podeFazer(cargo.value, 'hortas', 'excluir'))
     
     onMounted(() => {
       store.dispatch('hortas/fetchHortas')
@@ -89,6 +98,9 @@ export default {
     return {
       hortas,
       isLoading,
+      podeCriar,
+      podeEditar,
+      podeExcluir,
       confirmDelete
     }
   }
