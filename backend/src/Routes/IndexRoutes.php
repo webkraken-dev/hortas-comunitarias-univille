@@ -38,9 +38,6 @@ return function (App $app) {
         $notificacaoRoutes = require __DIR__ . '/NotificacaoRoutes.php';
         $notificacaoRoutes($group);
 
-        $canteiroEUsuarioRoutes = require __DIR__ . '/CanteiroEUsuarioRoutes.php';
-        $canteiroEUsuarioRoutes($group);
-
         $permissaoRoutes = require __DIR__ . '/PermissaoRoutes.php';
         $permissaoRoutes($group);
 

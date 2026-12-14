@@ -18,6 +18,9 @@ const url = escopo => {
   return ENDPOINT[escopo]
 }
 
+// Repasse das mensalidades à associação: por enquanto a horta lança à mão, como saída no próprio caixa
+export const CATEGORIA_REPASSE = 'Repasse à associação'
+
 // Categorias sugeridas para começar o caixa (o administrador pode criar outras)
 export const CATEGORIAS_SUGERIDAS = {
   horta: [
@@ -25,6 +28,7 @@ export const CATEGORIAS_SUGERIDAS = {
     { nome: 'Doações', tipo: TIPO_CATEGORIA.RECEITA, cor: '#00897B' },
     { nome: 'Feiras e vendas', tipo: TIPO_CATEGORIA.RECEITA, cor: '#7CB342' },
     { nome: 'Locação de espaços', tipo: TIPO_CATEGORIA.RECEITA, cor: '#1E88E5' },
+    { nome: CATEGORIA_REPASSE, tipo: TIPO_CATEGORIA.DESPESA, cor: '#5E35B1' },
     { nome: 'Compra de materiais', tipo: TIPO_CATEGORIA.DESPESA, cor: '#F4511E' },
     { nome: 'Manutenção do espaço', tipo: TIPO_CATEGORIA.DESPESA, cor: '#E53935' },
     { nome: 'Mão de obra', tipo: TIPO_CATEGORIA.DESPESA, cor: '#8E24AA' },

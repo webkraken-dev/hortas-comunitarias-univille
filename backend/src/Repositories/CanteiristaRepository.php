@@ -121,13 +121,13 @@ class CanteiristaRepository
             $comCanteiros = filter_var($filtros['com_canteiros'], FILTER_VALIDATE_BOOLEAN);
             if ($comCanteiros) {
                 $query->whereHas('canteiros', function ($q) {
-                    $q->where('canteiristas_canteiros.ativo', 1)
-                      ->where('canteiristas_canteiros.excluido', 0);
+                    $q->where('canteiros_e_usuarios.ativo', 1)
+                      ->where('canteiros_e_usuarios.excluido', 0);
                 });
             } else {
                 $query->whereDoesntHave('canteiros', function ($q) {
-                    $q->where('canteiristas_canteiros.ativo', 1)
-                      ->where('canteiristas_canteiros.excluido', 0);
+                    $q->where('canteiros_e_usuarios.ativo', 1)
+                      ->where('canteiros_e_usuarios.excluido', 0);
                 });
             }
         }
@@ -164,8 +164,8 @@ class CanteiristaRepository
     {
         $query = CanteiristaModel::where('excluido', false)
             ->whereHas('canteiros', function ($q) {
-                $q->where('canteiristas_canteiros.ativo', 1)
-                  ->where('canteiristas_canteiros.excluido', 0);
+                $q->where('canteiros_e_usuarios.ativo', 1)
+                  ->where('canteiros_e_usuarios.excluido', 0);
             });
 
         if ($hortas !== null) {
@@ -182,8 +182,8 @@ class CanteiristaRepository
     {
         $query = CanteiristaModel::where('excluido', false)
             ->withCount(['canteiros' => function ($q) {
-                $q->where('canteiristas_canteiros.ativo', 1)
-                  ->where('canteiristas_canteiros.excluido', 0);
+                $q->where('canteiros_e_usuarios.ativo', 1)
+                  ->where('canteiros_e_usuarios.excluido', 0);
             }]);
 
         if ($hortas !== null) {

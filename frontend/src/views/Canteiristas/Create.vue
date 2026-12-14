@@ -11,13 +11,10 @@
             </div>
             
             <form @submit.prevent="handleSubmit">
-              <div class="mb-3">
-                <label for="horta_uuid" class="form-label">Horta *</label>
-                <select id="horta_uuid" v-model="form.horta_uuid" class="form-select" required>
-                  <option value="">Selecione uma horta</option>
-                  <option v-for="h in hortas" :key="h.uuid" :value="h.uuid">{{ h.nome_da_horta || h.nome }}</option>
-                </select>
-              </div>
+              <p class="small text-muted">
+                O canteirista é cadastrado na horta da sua sessão. Os canteiros são atribuídos em
+                <router-link to="/canteiros">Gestão de Canteiros</router-link>, na edição do canteiro.
+              </p>
               <FormInput id="cpf" v-model="form.cpf" label="CPF" :required="true" />
               <FormInput id="email" v-model="form.email" label="E-mail" type="email" :required="true" />
               <FormInput id="senha" v-model="form.senha" label="Senha (mínimo 6 caracteres)" type="password" :required="true" />
@@ -68,10 +65,9 @@
 </template>
 
 <script>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
-import api from '@/services/api'
 import FormInput from '@/components/common/FormInput.vue'
 
 export default {
@@ -83,13 +79,7 @@ export default {
     
     const form = reactive({
       nome: '',
-      telefone: '', cpf: '', email: '', senha: '', data_de_nascimento: '', apelido: '', horta_uuid: ''
-    })
-    
-    const hortas = ref([])
-    onMounted(async () => {
-      try { hortas.value = (await api.get('/hortas')).data }
-      catch { errorMessage.value = 'Não foi possível carregar as hortas.' }
+      telefone: '', cpf: '', email: '', senha: '', data_de_nascimento: '', apelido: ''
     })
     const errors = reactive({
       nome: '',
@@ -167,7 +157,6 @@ export default {
     
     return {
       form,
-      hortas,
       errors,
       loading,
       errorMessage,

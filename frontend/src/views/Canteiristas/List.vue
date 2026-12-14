@@ -174,8 +174,14 @@
                   <button class="btn btn-sm btn-link text-secondary p-1 me-1" title="Editar" @click="abrirModalEditar(c)">
                     <i class="fas fa-pen-to-square"></i>
                   </button>
-                  <button class="btn btn-sm btn-link text-danger p-1" title="Excluir" @click="abrirModalExcluir(c)">
-                    <i class="fas fa-trash"></i>
+                  <button
+                    class="btn btn-sm btn-link p-1"
+                    :class="c.ativo ? 'text-danger' : 'text-success'"
+                    :title="c.ativo ? 'Inativar' : 'Ativar'"
+                    :aria-label="`${c.ativo ? 'Inativar' : 'Ativar'} ${c.usuario?.nome_completo || 'canteirista'}`"
+                    @click="abrirModalStatus(c)"
+                  >
+                    <i :class="c.ativo ? 'fas fa-user-slash' : 'fas fa-user-check'"></i>
                   </button>
                 </td>
               </tr>
@@ -233,27 +239,11 @@
                 <div v-if="erros.data_de_nascimento" class="invalid-feedback">{{ erros.data_de_nascimento }}</div>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Horta Vinculada <span class="text-danger">*</span></label>
-                <select v-model="form.horta_uuid" class="form-select" :class="{'is-invalid':erros.horta_uuid}" @change="carregarCanteiros(form.horta_uuid, 'criar')">
-                  <option value="">Selecionar horta</option>
-                  <option v-for="h in hortas" :key="h.id" :value="h.id">{{ h.nome }}</option>
-                </select>
-                <div v-if="erros.horta_uuid" class="invalid-feedback">{{ erros.horta_uuid }}</div>
-              </div>
-              <div v-if="canteirosCriar.length > 0" class="col-12">
-                <label class="form-label small fw-semibold">Atribuir Canteiros</label>
-                <div class="border rounded p-2" style="max-height:150px;overflow-y:auto">
-                  <div class="row g-1">
-                    <div v-for="canteiro in canteirosCriar" :key="canteiro.id" class="col-3">
-                      <div class="form-check">
-                        <input class="form-check-input" type="checkbox" :id="`c-criar-${canteiro.id}`" :value="canteiro.id" v-model="form.canteiros_uuids" />
-                        <label class="form-check-label small" :for="`c-criar-${canteiro.id}`">
-                          #{{ String(canteiro.nome ?? '?').padStart(2, '0') }}
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <p class="small text-muted mb-0">
+                  <i class="fas fa-circle-info me-1" aria-hidden="true"></i>
+                  O canteirista é cadastrado na horta {{ nomeHortaDaSessao ? `"${nomeHortaDaSessao}"` : 'da sua sessão' }}.
+                  Os canteiros são atribuídos em <router-link to="/canteiros">Gestão de Canteiros</router-link>, na edição do canteiro.
+                </p>
               </div>
             </div>
           </div>
@@ -370,33 +360,14 @@
                 <input v-model="formEditar.data_de_nascimento" type="date" class="form-control" />
               </div>
               <div class="col-12">
-                <label class="form-label small fw-semibold">Horta Vinculada</label>
-                <select v-model="formEditar.horta_uuid" class="form-select" @change="carregarCanteiros(formEditar.horta_uuid, 'editar')">
-                  <option value="">Selecionar horta</option>
-                  <option v-for="h in hortas" :key="h.id" :value="h.id">{{ h.nome }}</option>
-                </select>
-              </div>
-              <div class="col-12">
-                <label class="form-label small fw-semibold">Status</label>
-                <select v-model="formEditar.ativo" class="form-select">
-                  <option :value="true">Ativo</option>
-                  <option :value="false">Inativo</option>
-                </select>
-              </div>
-              <div v-if="canteirosEditar.length > 0" class="col-12">
-                <label class="form-label small fw-semibold">Canteiros Atribuídos</label>
-                <div class="border rounded p-2" style="max-height:150px;overflow-y:auto">
-                  <div class="row g-1">
-                    <div v-for="canteiro in canteirosEditar" :key="canteiro.id" class="col-3">
-                      <div class="form-check">
-                        <input class="form-check-input" type="checkbox" :id="`c-editar-${canteiro.id}`" :value="canteiro.id" v-model="formEditar.canteiros_uuids" />
-                        <label class="form-check-label small" :for="`c-editar-${canteiro.id}`">
-                          #{{ String(canteiro.nome ?? '?').padStart(2, '0') }}
-                        </label>
-                      </div>
-                    </div>
-                  </div>
+                <p class="text-muted small mb-1">Canteiros ({{ itemSelecionado?.canteiros?.length || 0 }})</p>
+                <div class="d-flex flex-wrap gap-1">
+                  <span v-for="canteiro in itemSelecionado?.canteiros || []" :key="canteiro.uuid" class="badge bg-secondary bg-opacity-15 text-dark fw-normal">
+                    #{{ String(canteiro.numero_identificador ?? '?').padStart(2, '0') }}
+                  </span>
+                  <span v-if="!itemSelecionado?.canteiros?.length" class="text-muted small">Nenhum canteiro atribuído</span>
                 </div>
+                <p class="form-text mb-0">Para atribuir ou trocar canteiros, edite o canteiro em Gestão de Canteiros.</p>
               </div>
             </div>
           </div>
@@ -411,25 +382,39 @@
       </div>
     </div>
 
-    <!-- ===== MODAL EXCLUIR ===== -->
-    <div v-if="modalExcluir" class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.4)">
-      <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
+    <!-- ===== MODAL INATIVAR / ATIVAR ===== -->
+    <div v-if="modalStatus" class="modal d-block" tabindex="-1" role="alertdialog" aria-modal="true" style="background:rgba(0,0,0,0.4)">
+      <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
         <div class="modal-content border-0 shadow">
-          <div class="modal-body text-center py-4 px-4">
-            <div class="bg-danger bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width:60px;height:60px">
-              <i class="fas fa-trash-alt text-danger fs-4"></i>
-            </div>
-            <h5 class="fw-bold mb-2">Excluir Canteirista</h5>
-            <p class="text-muted mb-0">
-              Tem certeza que deseja excluir <strong>{{ itemSelecionado?.usuario?.nome_completo }}</strong>?
-            </p>
-            <p class="text-muted small">Esta ação não pode ser desfeita.</p>
+          <div class="modal-body py-4 px-4">
+            <template v-if="itemSelecionado?.ativo">
+              <h5 class="fw-bold mb-2">Inativar canteirista</h5>
+              <p class="mb-2">Inativar <strong>{{ itemSelecionado?.usuario?.nome_completo }}</strong>?</p>
+              <ul class="small text-muted mb-3 ps-3">
+                <li>o acesso ao sistema é bloqueado;</li>
+                <li>as mensalidades em aberto são canceladas;</li>
+                <li>
+                  os canteiros dele
+                  <template v-if="itemSelecionado?.canteiros?.length">
+                    ({{ itemSelecionado.canteiros.map(c => c.numero_identificador).join(', ') }})
+                  </template>
+                  são liberados e ficam disponíveis.
+                </li>
+              </ul>
+              <label class="form-label small fw-semibold" for="motivo-inativacao">Motivo (opcional)</label>
+              <input id="motivo-inativacao" v-model="motivoInativacao" type="text" class="form-control" maxlength="255" />
+            </template>
+            <template v-else>
+              <h5 class="fw-bold mb-2">Ativar canteirista</h5>
+              <p class="mb-0">Reativar o acesso de <strong>{{ itemSelecionado?.usuario?.nome_completo }}</strong>? Canteiros e mensalidades não voltam automaticamente.</p>
+            </template>
+            <div v-if="erroModal" class="alert alert-danger py-2 small mt-3 mb-0">{{ erroModal }}</div>
           </div>
-          <div class="modal-footer border-0 pt-0 justify-content-center gap-2">
-            <button class="btn btn-outline-secondary px-4" @click="modalExcluir=false" :disabled="salvando">Cancelar</button>
-            <button class="btn btn-danger px-4" @click="confirmarExcluir" :disabled="salvando">
+          <div class="modal-footer border-0 pt-0 justify-content-end gap-2">
+            <button class="btn btn-outline-secondary px-4" @click="modalStatus=false" :disabled="salvando">Cancelar</button>
+            <button class="btn px-4" :class="itemSelecionado?.ativo ? 'btn-danger' : 'btn-success'" @click="confirmarStatus" :disabled="salvando">
               <span v-if="salvando" class="spinner-border spinner-border-sm me-1"></span>
-              Excluir
+              {{ itemSelecionado?.ativo ? 'Inativar' : 'Ativar' }}
             </button>
           </div>
         </div>
@@ -443,8 +428,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import hortasService from '@/services/hortas.service'
-import canteirosService from '@/services/canteiros.service'
 import { cpfCorresponde, formatarCpf } from '@/utils/format'
+import { dadosDoToken } from '@/utils/permissoes'
 import canteiristasService from '@/services/canteiristas.service'
 
 export default {
@@ -461,13 +446,11 @@ export default {
     const mostrarFiltros = ref(false)
     const hortas = ref([])
 
-    const canteirosCriar = ref([])
-    const canteirosEditar = ref([])
-
     const modalCriar = ref(false)
     const modalVer = ref(false)
     const modalEditar = ref(false)
-    const modalExcluir = ref(false)
+    const modalStatus = ref(false)
+    const motivoInativacao = ref('')
     const itemSelecionado = ref(null)
     const salvando = ref(false)
     const erroModal = ref('')
@@ -475,7 +458,6 @@ export default {
     const formInicial = () => ({
       cpf: '', nome_completo: '', telefone: '', email: '',
       senha: '', data_de_nascimento: '', apelido: '',
-      horta_uuid: '', canteiros_uuids: [],
     })
 
     const form = ref(formInicial())
@@ -519,6 +501,8 @@ export default {
       if (!uuid) return null
       return hortas.value.find(h => h.id === uuid)?.nome || null
     }
+    // O canteirista é cadastrado na horta da sessão de quem está logado
+    const nomeHortaDaSessao = computed(() => nomeHorta(dadosDoToken().horta_uuid))
 
     const formatarData = (data) => {
       if (!data) return '—'
@@ -533,20 +517,6 @@ export default {
     }
 
     const limparFiltros = () => { busca.value = ''; filtroStatus.value = ''; filtroHorta.value = '' }
-
-    const carregarCanteiros = async (hortaUuid, contexto) => {
-      if (contexto === 'criar') { form.value.canteiros_uuids = []; canteirosCriar.value = [] }
-      else { formEditar.value.canteiros_uuids = []; canteirosEditar.value = [] }
-
-      if (!hortaUuid) return
-      try {
-        const res = await canteirosService.getAll({ horta_uuid: hortaUuid })
-        if (contexto === 'criar') canteirosCriar.value = res.data || []
-        else canteirosEditar.value = res.data || []
-      } catch {
-        // silencioso
-      }
-    }
 
     const mascaraCpf = () => {
       let v = form.value.cpf.replace(/\D/g, '').slice(0, 11)
@@ -576,7 +546,6 @@ export default {
       form.value = formInicial()
       erros.value = {}
       erroModal.value = ''
-      canteirosCriar.value = []
       modalCriar.value = true
     }
 
@@ -607,22 +576,16 @@ export default {
         email: item.usuario?.email || '',
         telefone: item.telefone || '',
         data_de_nascimento: item.usuario?.data_de_nascimento?.substring(0, 10) || '',
-        horta_uuid: item.horta_vinculada || '',
-        ativo: item.ativo,
-        canteiros_uuids: item.canteiros?.map(c => c.uuid) || [],
       }
       podeEditarNascimento.value = !!formEditar.value.data_de_nascimento
-      canteirosEditar.value = []
-      if (item.horta_vinculada) {
-        await carregarCanteiros(item.horta_vinculada, 'editar')
-        formEditar.value.canteiros_uuids = item.canteiros?.map(c => c.uuid) || []
-      }
       modalEditar.value = true
     }
 
-    const abrirModalExcluir = (item) => {
+    const abrirModalStatus = (item) => {
       itemSelecionado.value = item
-      modalExcluir.value = true
+      motivoInativacao.value = ''
+      erroModal.value = ''
+      modalStatus.value = true
     }
 
     const validarCriar = () => {
@@ -634,7 +597,6 @@ export default {
       if (!form.value.senha) e.senha = 'Senha é obrigatória'
       if (!form.value.apelido) e.apelido = 'Apelido é obrigatório'
       if (!form.value.data_de_nascimento) e.data_de_nascimento = 'Data de nascimento é obrigatória'
-      if (!form.value.horta_uuid) e.horta_uuid = 'Horta é obrigatória'
       erros.value = e
       return Object.keys(e).length === 0
     }
@@ -652,8 +614,6 @@ export default {
           senha: form.value.senha,
           data_de_nascimento: form.value.data_de_nascimento,
           apelido: form.value.apelido,
-          horta_uuid: form.value.horta_uuid,
-          canteiros: form.value.canteiros_uuids,
         }
         const res = await store.dispatch('canteiristas/createCanteirista', payload)
         if (res.success) {
@@ -677,9 +637,6 @@ export default {
           email: formEditar.value.email,
           telefone: formEditar.value.telefone,
           ...(podeEditarNascimento.value ? { data_de_nascimento: formEditar.value.data_de_nascimento } : {}),
-          horta_uuid: formEditar.value.horta_uuid,
-          ativo: formEditar.value.ativo ? 1 : 0,
-          canteiros: formEditar.value.canteiros_uuids,
         }
         const res = await store.dispatch('canteiristas/updateCanteirista', { id: itemSelecionado.value.id, data: payload })
         if (res.success) {
@@ -693,15 +650,20 @@ export default {
       }
     }
 
-    const confirmarExcluir = async () => {
+    const confirmarStatus = async () => {
       if (!itemSelecionado.value) return
       salvando.value = true
+      erroModal.value = ''
       try {
-        const res = await store.dispatch('canteiristas/deleteCanteirista', itemSelecionado.value.id)
+        const res = await store.dispatch('canteiristas/alterarStatus', {
+          id: itemSelecionado.value.id,
+          ativo: !itemSelecionado.value.ativo,
+          motivo: motivoInativacao.value || null,
+        })
         if (res.success) {
-          modalExcluir.value = false
+          modalStatus.value = false
         } else {
-          alert(res.message)
+          erroModal.value = res.message
         }
       } finally {
         salvando.value = false
@@ -710,15 +672,15 @@ export default {
 
     return {
       canteiristas, isLoading, busca, filtroStatus, filtroHorta, mostrarFiltros,
-      hortas, canteirosCriar, canteirosEditar,
+      hortas, nomeHortaDaSessao, motivoInativacao,
       total, totalAtivos, mediaCanteiros, listaFiltrada,
       nomeHorta, formatarCpf, formatarData, iniciais, limparFiltros,
-      modalCriar, modalVer, modalEditar, modalExcluir,
+      modalCriar, modalVer, modalEditar, modalStatus,
       itemSelecionado, salvando, erroModal, erros, errosEditar,
       form, formEditar,
-      abrirModalCriar, abrirModalVer, abrirModalEditar, abrirModalExcluir, podeEditarNascimento,
-      carregarCanteiros, mascaraCpf, mascaraTelefone, mascaraTelefoneEditar,
-      cadastrar, salvarEdicao, confirmarExcluir,
+      abrirModalCriar, abrirModalVer, abrirModalEditar, abrirModalStatus, podeEditarNascimento,
+      mascaraCpf, mascaraTelefone, mascaraTelefoneEditar,
+      cadastrar, salvarEdicao, confirmarStatus,
     }
   }
 }

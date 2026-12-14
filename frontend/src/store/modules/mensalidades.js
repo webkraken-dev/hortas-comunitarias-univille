@@ -106,6 +106,16 @@ const actions = {
       return { success: false, message: mensagemDaApi(err, 'Erro ao criar mensalidade') }
     }
   },
+  // Lança as mensalidades do período de uma vez; devolve quantas foram criadas e os meses que já existiam
+  async createMensalidadesEmLote({ dispatch, state }, data) {
+    try {
+      const res = await mensalidadesService.createLote(data)
+      await dispatch('fetchMensalidades', state.tipo)
+      return { success: true, criadas: res.data?.criadas || [], mesesIgnorados: res.data?.meses_ignorados || [] }
+    } catch (err) {
+      return { success: false, message: mensagemDaApi(err, 'Erro ao criar mensalidades') }
+    }
+  },
   async cancelarMensalidade({ dispatch, state }, mensalidade) {
     try {
       await mensalidadesService.update(state.tipo, mensalidade.uuid, { status: STATUS.CANCELADO })

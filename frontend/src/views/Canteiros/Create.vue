@@ -26,22 +26,12 @@
                 <input v-model="form.localizacao" class="form-control" placeholder="Ex: Setor A - Fileira 1" />
               </div>
 
-              <div class="mb-3">
-                <label class="form-label">Horta Vinculada <span class="text-danger">*</span></label>
+              <div v-if="escolheHorta" class="mb-3">
+                <label class="form-label">Horta <span class="text-danger">*</span></label>
                 <select v-model="form.horta_uuid" class="form-select">
                   <option value="">Selecione uma horta</option>
-                  <option v-for="h in hortas" :key="h.uuid" :value="h.uuid">
+                  <option v-for="h in hortas" :key="h.uuid || h.id" :value="h.uuid || h.id">
                     {{ h.nome_da_horta || h.nome }}
-                  </option>
-                </select>
-              </div>
-
-              <div class="mb-3">
-                <label class="form-label">Canteirista Proprietário (opcional)</label>
-                <select v-model="form.usuario_uuid" class="form-select">
-                  <option value="">Sem proprietário</option>
-                  <option v-for="u in usuarios" :key="u.uuid" :value="u.uuid">
-                    {{ u.nome_completo }} - {{ u.cpf }}
                   </option>
                 </select>
               </div>
@@ -50,19 +40,14 @@
                 <label class="form-label">Status</label>
                 <select v-model="form.status" class="form-select">
                   <option value="Disponível">Disponível</option>
-                  <option value="Ocupado">Ocupado</option>
                   <option value="Em Preparo">Em Preparo</option>
                 </select>
+                <div class="form-text">O canteirista é atribuído depois, na edição do canteiro (ele passa a "Ocupado").</div>
               </div>
 
               <div class="mb-3">
                 <label class="form-label">Plantio Atual</label>
                 <input v-model="form.plantio_atual" class="form-control" placeholder="Ex: Tomates" />
-              </div>
-
-              <div class="mb-3">
-                <label class="form-label">Data da Última Colheita</label>
-                <input v-model="form.data_ultima_colheita" type="date" class="form-control" />
               </div>
 
               <div class="d-flex gap-2">
@@ -80,7 +65,9 @@
 <script>
 import api from '@/services/api'
 import canteirosService from '@/services/canteiros.service'
+import { dadosDoToken } from '@/utils/permissoes'
 
+// A horta do canteiro vem da sessão; só quem não tem horta na sessão (admin da plataforma) escolhe
 export default {
   name: 'CanteirosCreate',
   data() {
@@ -88,25 +75,22 @@ export default {
       loading: false,
       errorMessage: '',
       hortas: [],
-      usuarios: [],
+      escolheHorta: !dadosDoToken().horta_uuid,
       form: {
         numero_identificador: '',
         tamanho_m2: '',
         localizacao: '',
         horta_uuid: '',
-        usuario_uuid: '',
         status: 'Disponível',
-        plantio_atual: '',
-        data_ultima_colheita: ''
+        plantio_atual: ''
       }
     }
   },
   async mounted() {
+    if (!this.escolheHorta) return
     try {
-      const [hortas, usuarios] = await Promise.all([api.get('/hortas'), api.get('/usuarios')])
-      this.hortas = hortas.data
-      this.usuarios = usuarios.data
-    } catch (e) { this.errorMessage = e.response?.data?.error || 'Erro ao carregar hortas e usuários.' }
+      this.hortas = (await api.get('/hortas')).data
+    } catch (e) { this.errorMessage = e.response?.data?.error || 'Erro ao carregar hortas.' }
   },
   methods: {
     async handleSubmit() {
@@ -127,17 +111,18 @@ export default {
         return
       }
 
-      if (!this.form.horta_uuid) {
+      if (this.escolheHorta && !this.form.horta_uuid) {
         this.errorMessage = 'Selecione uma horta.'
         return
       }
 
       this.loading = true
       try {
+        const { horta_uuid, ...dados } = this.form
         await canteirosService.create({
-          ...this.form,
-          tamanho_m2: Number(this.form.tamanho_m2),
-          data_ultima_colheita: this.form.data_ultima_colheita || null
+          ...dados,
+          ...(this.escolheHorta ? { horta_uuid } : {}),
+          tamanho_m2: Number(this.form.tamanho_m2)
         })
         this.$router.push('/canteiros')
       } catch (e) { this.errorMessage = e.response?.data?.error || 'Erro ao salvar canteiro.' }

@@ -1,5 +1,11 @@
 import canteiristasService from '@/services/canteiristas.service'
 
+const mensagemDeErro = (err, padrao) => {
+  const data = err.response?.data
+  if (data?.details) return Object.values(data.details).join('; ')
+  return data?.error || data?.detail || data?.message || padrao
+}
+
 const state = {
   canteiristas: [],
   currentCanteirista: null,
@@ -25,9 +31,6 @@ const mutations = {
   UPDATE_CANTEIRISTA(state, updated) {
     const i = state.canteiristas.findIndex(c => c.id === updated.id)
     if (i !== -1) state.canteiristas.splice(i, 1, updated)
-  },
-  DELETE_CANTEIRISTA(state, id) {
-    state.canteiristas = state.canteiristas.filter(c => c.id !== id)
   },
   SET_LOADING(state, loading) {
     state.loading = loading
@@ -84,22 +87,18 @@ const actions = {
       commit('UPDATE_CANTEIRISTA', res.data)
       return { success: true, data: res.data }
     } catch (err) {
-      return {
-        success: false,
-        message: err.response?.data?.detail || 'Erro ao atualizar canteirista'
-      }
+      return { success: false, message: mensagemDeErro(err, 'Erro ao atualizar canteirista') }
     }
   },
-  async deleteCanteirista({ commit }, id) {
+  async alterarStatus({ commit }, { id, ativo, motivo }) {
     try {
-      await canteiristasService.delete(id)
-      commit('DELETE_CANTEIRISTA', id)
+      const res = ativo
+        ? await canteiristasService.ativar(id)
+        : await canteiristasService.desativar(id, motivo)
+      commit('UPDATE_CANTEIRISTA', res.data?.data || res.data)
       return { success: true }
     } catch (err) {
-      return {
-        success: false,
-        message: err.response?.data?.detail || 'Erro ao deletar canteirista'
-      }
+      return { success: false, message: mensagemDeErro(err, ativo ? 'Erro ao ativar canteirista' : 'Erro ao inativar canteirista') }
     }
   }
 }

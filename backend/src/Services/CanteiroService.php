@@ -16,17 +16,20 @@ class CanteiroService
     protected HortaService $hortaService;
     protected UsuarioService $usuarioService;
     protected CargoService $cargoService;
+    protected AtribuicaoDeCanteiroService $atribuicao;
 
     public function __construct(
         CanteiroRepository $canteiroRepository,
         HortaService $hortaService,
         UsuarioService $usuarioService,
-        CargoService $cargoService
+        CargoService $cargoService,
+        AtribuicaoDeCanteiroService $atribuicao
     ) {
         $this->canteiroRepository = $canteiroRepository;
         $this->hortaService = $hortaService;
         $this->usuarioService = $usuarioService;
         $this->cargoService = $cargoService;
+        $this->atribuicao = $atribuicao;
     }
 
     public function findAllWhere(array $payloadUsuarioLogado): Collection
@@ -86,9 +89,18 @@ class CanteiroService
         $guarded = ['uuid','usuario_criador_uuid','data_de_criacao','data_de_ultima_alteracao','excluido'];
         foreach ($guarded as $g) unset($data[$g]);
 
-        // Extrair usuario_uuid se fornecido (para criar ownership)
-        $ownerUuid = $data['usuario_uuid'] ?? null;
-        unset($data['usuario_uuid']);
+        // Canteirista só é atribuído na edição do canteiro (AtribuicaoDeCanteiroService)
+        unset($data['usuario_uuid'], $data['canteirista_uuid'], $data['data_ultima_colheita']);
+
+        // A horta vem da sessão; só o admin da plataforma (sem horta na sessão) escolhe a horta
+        if ($cargo !== 'admin_plataforma' || empty($data['horta_uuid'])) {
+            $data['horta_uuid'] = $payloadUsuarioLogado['horta_uuid'] ?? null;
+        }
+
+        // Canteiro nasce livre: "Ocupado" só com canteirista atribuído
+        if (($data['status'] ?? null) === AtribuicaoDeCanteiroService::STATUS_OCUPADO || empty($data['status'])) {
+            $data['status'] = AtribuicaoDeCanteiroService::STATUS_DISPONIVEL;
+        }
 
         // Mapear campo 'nome' para 'numero_identificador' se necessário
         if (isset($data['nome']) && !isset($data['numero_identificador'])) {
@@ -120,7 +132,7 @@ class CanteiroService
 
         // Validação: Horta obrigatória
         if (empty($data['horta_uuid'])) {
-            throw new Exception("Horta é obrigatória");
+            throw new Exception("Sua sessão não tem horta vinculada para cadastrar o canteiro");
         }
         if (!is_string($data['horta_uuid'])) {
             throw new Exception("UUID da horta deve ser uma string");
@@ -132,20 +144,6 @@ class CanteiroService
             throw new Exception("Horta não encontrada ou foi excluída");
         }
         $this->assertPertencimento($cargo, $horta, $payloadUsuarioLogado);
-
-        // Validação: Se proprietário foi fornecido, validar que ele existe
-        if (!empty($ownerUuid)) {
-            if (!is_string($ownerUuid)) {
-                throw new Exception("UUID do usuário deve ser uma string");
-            }
-            $owner = $this->usuarioService->findByUuidForValidation($ownerUuid);
-            if (!$owner || $owner->excluido) {
-                throw new Exception("Usuário proprietário não encontrado ou foi excluído");
-            }
-            if ($cargo !== 'admin_plataforma' && $owner->horta_uuid !== $horta->uuid) {
-                throw new AcessoNegadoException("O proprietário precisa ser da mesma horta do canteiro");
-            }
-        }
 
         $data['uuid'] = Uuid::uuid1()->toString();
         $data['usuario_criador_uuid'] = $payloadUsuarioLogado['usuario_uuid'];
@@ -168,13 +166,22 @@ class CanteiroService
         }
         $this->assertPertencimento($cargo, $canteiro->horta, $payloadUsuarioLogado);
 
-        // Mudando de horta: a nova também precisa ser do escopo
-        if (!empty($data['horta_uuid']) && $data['horta_uuid'] !== $canteiro->horta_uuid) {
-            $novaHorta = $this->hortaService->findByUuidForValidation($data['horta_uuid']);
-            if (!$novaHorta || $novaHorta->excluido) {
-                throw new Exception("Horta não encontrada ou foi excluída");
-            }
-            $this->assertPertencimento($cargo, $novaHorta, $payloadUsuarioLogado);
+        // O canteiro não muda de horta (a horta vem da sessão de quem cadastrou)
+        unset($data['horta_uuid'], $data['usuario_uuid'], $data['data_ultima_colheita'], $data['excluido'], $data['uuid']);
+
+        // Atribuição de canteirista: só por aqui. Chave presente = o formulário decidiu o canteirista
+        // (vazio libera o canteiro); data_inicio_canteirista = dia em que ele assumiu.
+        $mudaCanteirista = array_key_exists('canteirista_uuid', $data);
+        $canteiristaUuid = $data['canteirista_uuid'] ?? null;
+        $dataInicio = $data['data_inicio_canteirista'] ?? null;
+        unset($data['canteirista_uuid'], $data['data_inicio_canteirista']);
+
+        // O status "Ocupado" é consequência de ter canteirista; o formulário só escolhe entre livre e em preparo
+        $temCanteirista = $mudaCanteirista ? !empty($canteiristaUuid) : (bool) $this->atribuicao->vinculoAtual($canteiro->uuid);
+        if ($temCanteirista) {
+            unset($data['status']);
+        } elseif (($data['status'] ?? null) === AtribuicaoDeCanteiroService::STATUS_OCUPADO) {
+            $data['status'] = AtribuicaoDeCanteiroService::STATUS_DISPONIVEL;
         }
 
         // Mapear campo 'nome' para 'numero_identificador' se necessário
@@ -190,7 +197,15 @@ class CanteiroService
         }
 
         $data['usuario_alterador_uuid'] = $payloadUsuarioLogado['usuario_uuid'];
-        return $this->canteiroRepository->update($canteiro, $data);
+
+        return \Illuminate\Database\Capsule\Manager::connection()->transaction(function () use ($canteiro, $data, $mudaCanteirista, $canteiristaUuid, $dataInicio, $payloadUsuarioLogado) {
+            $canteiro = $this->canteiroRepository->update($canteiro, $data);
+            if ($mudaCanteirista) {
+                $this->atribuicao->atribuir($canteiro, $canteiristaUuid ?: null, $dataInicio ?: null, $payloadUsuarioLogado['usuario_uuid']);
+                $canteiro->refresh();
+            }
+            return $canteiro;
+        });
     }
 
     public function delete(string $uuid, array $payloadUsuarioLogado): bool
@@ -371,22 +386,12 @@ class CanteiroService
         }
     }
 
-    // Canteiros do usuário: vínculo em canteiros_e_usuarios ou no cadastro de canteirista (canteiristas_canteiros)
+    // Canteiros do usuário: vínculo vigente em canteiros_e_usuarios
     private function queryCanteirosDoUsuario(string $usuarioUuid)
     {
         return CanteiroModel::where('excluido', 0)
-            ->where(function ($q) use ($usuarioUuid) {
-                $q->whereHas('usuarios', function ($qu) use ($usuarioUuid) {
-                    $qu->where('usuario_uuid', $usuarioUuid);
-                })->orWhereIn('uuid', function ($sub) use ($usuarioUuid) {
-                    $sub->select('cc.canteiro_uuid')
-                        ->from('canteiristas_canteiros as cc')
-                        ->join('canteiristas as ct', 'ct.uuid', '=', 'cc.canteirista_uuid')
-                        ->where('ct.usuario_uuid', $usuarioUuid)
-                        ->where('ct.excluido', 0)
-                        ->where('cc.excluido', 0)
-                        ->where('cc.ativo', 1);
-                });
+            ->whereHas('usuarios', function ($qu) use ($usuarioUuid) {
+                $qu->where('usuario_uuid', $usuarioUuid);
             });
     }
 }

@@ -17,7 +17,12 @@ export default {
     return api.put(`/canteiristas/${id}`, data)
   },
 
-  delete(id) {
-    return api.delete(`/canteiristas/${id}`)
+  // Canteirista não é excluído: inativar bloqueia o acesso, cancela mensalidades em aberto e libera os canteiros
+  ativar(id) {
+    return api.patch(`/canteiristas/${id}/ativar`)
+  },
+
+  desativar(id, motivo = null) {
+    return api.patch(`/canteiristas/${id}/desativar`, { motivo })
   }
 }

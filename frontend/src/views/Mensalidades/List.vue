@@ -35,9 +35,10 @@
       </div>
       <div v-if="!ehCanteirista" :class="colunaResumo">
         <div class="resumo repasse">
-          <span>Repasse à associação</span>
+          <span>Repasse à associação (a lançar)</span>
           <strong>{{ formatarCentavos(totais.repasse) }}</strong>
           <small v-if="percentualUnico !== null">{{ formatarPercentual(percentualUnico) }} do recebido</small>
+          <small class="d-block">Lançado à mão como saída no caixa da horta.</small>
         </div>
       </div>
     </div>
@@ -117,13 +118,14 @@
       <p class="small text-muted mt-3 mb-0">
         Repasse à associação: {{ formatarCentavos(repasseDe(pagando)) }}
         ({{ formatarPercentual(percentualDaHorta(hortaDaMensalidade(pagando))) }} da mensalidade).
+        Ele não é lançado automaticamente: registre-o como saída no caixa da horta, na categoria "{{ CATEGORIA_REPASSE }}".
       </p>
     </RegistrarPagamentoModal>
 
     <div v-if="modalNovaAberto" class="modal-backdrop-custom">
       <div class="modal-card">
         <div class="d-flex justify-content-between align-items-center mb-3">
-          <h5 class="mb-0">Nova mensalidade</h5>
+          <h5 class="mb-0">Novas mensalidades</h5>
           <button class="btn-close" aria-label="Fechar" @click="modalNovaAberto = false"></button>
         </div>
 
@@ -139,19 +141,35 @@
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label" for="nova-valor">Valor (R$) *</label>
+              <label class="form-label" for="nova-valor">Valor mensal (R$) *</label>
               <input id="nova-valor" v-model.number="formNova.valor" type="number" min="0.01" step="0.01" class="form-control" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label" for="nova-vencimento">Vencimento *</label>
-              <input id="nova-vencimento" v-model="formNova.data_vencimento" type="date" class="form-control" required />
+              <label class="form-label" for="nova-dia">Dia do vencimento *</label>
+              <input id="nova-dia" v-model.number="formNova.dia_vencimento" type="number" min="1" max="31" step="1" class="form-control" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="nova-inicio">Mês inicial *</label>
+              <input id="nova-inicio" v-model="formNova.mes_inicio" type="month" class="form-control" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="nova-fim">Mês final *</label>
+              <input id="nova-fim" v-model="formNova.mes_fim" type="month" class="form-control" :min="formNova.mes_inicio" required />
             </div>
           </div>
+          <div v-if="previaLote.length" class="alert alert-light border small mt-3 mb-0">
+            Serão lançadas <strong>{{ previaLote.length }}</strong> mensalidade(s) de
+            {{ formatarCentavos(Math.round(Number(formNova.valor || 0) * 100)) }},
+            vencendo de <strong>{{ formatarDataISO(previaLote[0]) }}</strong>
+            a <strong>{{ formatarDataISO(previaLote[previaLote.length - 1]) }}</strong>.
+            <span class="d-block text-muted">Em meses mais curtos, o vencimento cai no último dia do mês. Meses em que o canteirista já tem mensalidade são pulados.</span>
+          </div>
           <p class="small text-muted mt-3 mb-0">
-            A mensalidade é criada em aberto (aguardando pagamento).
+            As mensalidades são criadas em aberto (aguardando pagamento).
             <template v-if="formNova.valor > 0">
               Ao receber, {{ formatarCentavos(Math.round(formNova.valor * 100 * percentualDaHorta(minhaHorta))) }}
-              ({{ formatarPercentual(percentualDaHorta(minhaHorta)) }}) são repassados à associação.
+              ({{ formatarPercentual(percentualDaHorta(minhaHorta)) }}) devem ser repassados à associação,
+              lançados como saída no caixa da horta (categoria "{{ CATEGORIA_REPASSE }}").
             </template>
           </p>
 
@@ -171,16 +189,18 @@ import { useStore } from 'vuex'
 import api from '@/services/api'
 import pagamentosService from '@/services/pagamentos.service'
 import RegistrarPagamentoModal from '@/components/mensalidades/RegistrarPagamentoModal.vue'
-import { situacao, STATUS, STATUS_LABEL } from '@/store/modules/mensalidades'
+import { situacao, hojeISO, STATUS, STATUS_LABEL } from '@/store/modules/mensalidades'
 import { podeFazer, dadosDoToken } from '@/utils/permissoes'
 import { formatarCentavos, formatarDataISO, indexarPorUuid, listaDaResposta } from '@/utils/format'
+import { CATEGORIA_REPASSE } from '@/services/caixa.service'
 
 const CLASSE_SITUACAO = { paga: 'bg-success', pendente: 'bg-warning text-dark', atrasada: 'bg-danger', cancelada: 'bg-secondary' }
 
 // Mensalidade do canteirista (tabela mensalidades_da_associacao):
 //  * a HORTA define o valor, cobra e registra o pagamento (admin de horta);
-//  * a ASSOCIAÇÃO acompanha todas as suas hortas e o repasse (admin de associação, só leitura);
-//  * o repasse é o percentual da horta (hortas.percentual_taxa_associado), definido pela associação.
+//  * para a ASSOCIAÇÃO existe só o repasse: o percentual da horta (hortas.percentual_taxa_associado).
+//    Por enquanto o repasse não é automático: a horta o lança como SAÍDA no próprio caixa, na
+//    categoria "Repasse à associação". Os valores aqui são só referência para esse lançamento.
 export default {
   name: 'MensalidadesList',
   components: { RegistrarPagamentoModal },
@@ -195,8 +215,8 @@ export default {
     const colunaResumo = computed(() => (ehCanteirista.value ? 'col-sm-4' : 'col-sm-6 col-lg-3'))
     const subtitulo = computed(() => {
       if (ehCanteirista.value) return 'Suas mensalidades e os pagamentos registrados pela horta.'
-      if (podeGerenciar.value) return 'Defina e cobre a mensalidade dos canteiristas da sua horta. Parte do valor recebido é repassada à associação e o pagamento entra no caixa da horta.'
-      return 'Cobradas pelas hortas da associação. Acompanhe o que foi recebido e o repasse de cada horta.'
+      if (podeGerenciar.value) return 'Defina e cobre a mensalidade dos canteiristas da sua horta. O pagamento entra no caixa da horta; o repasse à associação é lançado por você como saída no caixa.'
+      return 'Cobradas pelas hortas da associação. O repasse de cada horta aparece como saída no caixa da horta.'
     })
 
     const filtroStatus = ref('')
@@ -228,7 +248,26 @@ export default {
     const modalNovaAberto = ref(false)
     const criando = ref(false)
     const erroForm = ref('')
-    const formNova = reactive({ usuario_uuid: '', valor: null, data_vencimento: '' })
+    const MAX_MESES_LOTE = 24
+    const mesAtual = () => hojeISO().slice(0, 7)
+    const formVazio = () => ({ usuario_uuid: '', valor: null, dia_vencimento: 10, mes_inicio: mesAtual(), mes_fim: mesAtual() })
+    const formNova = reactive(formVazio())
+
+    // Vencimentos (AAAA-MM-DD) que o lote vai gerar, para a prévia; o backend refaz a mesma conta
+    const previaLote = computed(() => {
+      const dia = Number(formNova.dia_vencimento)
+      if (!formNova.mes_inicio || !formNova.mes_fim || !(dia >= 1 && dia <= 31)) return []
+      let [ano, mes] = formNova.mes_inicio.split('-').map(Number)
+      const [anoFim, mesFim] = formNova.mes_fim.split('-').map(Number)
+      const datas = []
+      while ((ano < anoFim || (ano === anoFim && mes <= mesFim)) && datas.length <= MAX_MESES_LOTE) {
+        const ultimoDia = new Date(ano, mes, 0).getDate()
+        datas.push(`${ano}-${String(mes).padStart(2, '0')}-${String(Math.min(dia, ultimoDia)).padStart(2, '0')}`)
+        mes += 1
+        if (mes > 12) { mes = 1; ano += 1 }
+      }
+      return datas
+    })
 
     const mensalidades = computed(() => store.getters['mensalidades/allMensalidades'])
     const isLoading = computed(() => store.getters['mensalidades/isLoading'])
@@ -284,6 +323,8 @@ export default {
     const canteiristasDaHorta = computed(() =>
       Object.values(usuarios.value)
         .filter(u => u.horta_uuid === minhaHorta && cargos.value[u.cargo_uuid]?.slug === 'canteirista')
+        // Canteirista inativo não recebe mensalidade
+        .filter(u => !['inativo', 'bloqueado', '0'].includes(String(u.status_de_acesso)))
         .sort((a, b) => nomeUsuario(a.uuid).localeCompare(nomeUsuario(b.uuid), 'pt-BR'))
     )
 
@@ -304,23 +345,37 @@ export default {
     }
 
     const abrirNova = () => {
-      Object.assign(formNova, { usuario_uuid: '', valor: null, data_vencimento: '' })
+      Object.assign(formNova, formVazio())
       erroForm.value = ''
       modalNovaAberto.value = true
     }
 
     const salvarNova = async () => {
-      criando.value = true
       erroForm.value = ''
-      const result = await store.dispatch('mensalidades/createMensalidade', {
+      if (formNova.mes_fim < formNova.mes_inicio) {
+        erroForm.value = 'O mês final não pode ser anterior ao inicial.'
+        return
+      }
+      if (previaLote.value.length > MAX_MESES_LOTE) {
+        erroForm.value = `O período pode ter no máximo ${MAX_MESES_LOTE} meses.`
+        return
+      }
+      criando.value = true
+      const result = await store.dispatch('mensalidades/createMensalidadesEmLote', {
         usuario_uuid: formNova.usuario_uuid,
         valor_em_centavos: Math.round(Number(formNova.valor) * 100),
-        data_vencimento: formNova.data_vencimento
+        dia_vencimento: Number(formNova.dia_vencimento),
+        mes_inicio: formNova.mes_inicio,
+        mes_fim: formNova.mes_fim
       })
       criando.value = false
       if (result.success) {
         modalNovaAberto.value = false
-        mensagemSucesso.value = `Mensalidade lançada para ${nomeUsuario(formNova.usuario_uuid)}.`
+        const nome = nomeUsuario(formNova.usuario_uuid)
+        const pulados = result.mesesIgnorados.length
+          ? ` ${result.mesesIgnorados.length} mês(es) já tinham mensalidade e foram pulados.`
+          : ''
+        mensagemSucesso.value = `${result.criadas.length} mensalidade(s) lançada(s) para ${nome}.${pulados}`
       } else {
         erroForm.value = result.message
       }
@@ -364,7 +419,7 @@ export default {
     })
 
     return {
-      CLASSE_SITUACAO,
+      CLASSE_SITUACAO, CATEGORIA_REPASSE,
       podeGerenciar, minhaHorta, ehCanteirista, mostrarHorta, colunaResumo, subtitulo,
       pagamentoDe, formaDePagamento, estornando, estornar,
       filtroStatus, filtroHorta, isLoading, mensagemErro, mensagemSucesso,
@@ -373,7 +428,7 @@ export default {
       canteiristasDaHorta,
       formatarCentavos, formatarDataISO, formatarPercentual,
       pagando, aoPagar, cancelando, cancelar,
-      modalNovaAberto, criando, erroForm, formNova, abrirNova, salvarNova
+      modalNovaAberto, criando, erroForm, formNova, previaLote, abrirNova, salvarNova
     }
   }
 }

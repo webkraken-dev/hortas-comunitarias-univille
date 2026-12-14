@@ -27,6 +27,11 @@ export default {
     return api.post(url(tipo), data)
   },
 
+  // Só mensalidade de canteirista: uma por mês de mes_inicio a mes_fim (AAAA-MM), vencendo no dia_vencimento
+  createLote(data) {
+    return api.post(`${ENDPOINT.canteirista}/lote`, data)
+  },
+
   update(tipo, id, data) {
     return api.put(`${url(tipo)}/${id}`, data)
   },

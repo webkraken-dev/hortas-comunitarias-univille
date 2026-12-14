@@ -7,18 +7,32 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Services\CanteiroService;
 use App\Utils\Privacidade\PoliticaDeDadosSensiveis;
+use App\Models\CanteiristaModel;
+use App\Services\AtribuicaoDeCanteiroService;
 
 class CanteiroController
 {
     protected CanteiroService $canteiroService;
-    protected \App\Services\CanteiroEUsuarioService $canteiroEUsuarioService;
+    protected AtribuicaoDeCanteiroService $atribuicao;
 
     public function __construct(
         CanteiroService $canteiroService,
-        \App\Services\CanteiroEUsuarioService $canteiroEUsuarioService
+        AtribuicaoDeCanteiroService $atribuicao
     ) {
         $this->canteiroService = $canteiroService;
-        $this->canteiroEUsuarioService = $canteiroEUsuarioService;
+        $this->atribuicao = $atribuicao;
+    }
+
+    // Canteirista atual do canteiro e o dia em que ele assumiu
+    private function canteiristaAtual(string $canteiroUuid): array
+    {
+        $vinculo = $this->atribuicao->vinculoAtual($canteiroUuid);
+        $canteirista = $vinculo ? $this->atribuicao->canteiristaAtual($canteiroUuid) : null;
+        return [
+            'canteirista_uuid' => $canteirista->uuid ?? null,
+            'canteirista_nome' => $vinculo->usuario->nome_completo ?? null,
+            'data_inicio_canteirista' => $vinculo ? substr((string) $vinculo->data_inicio, 0, 10) : null,
+        ];
     }
 
     
@@ -44,7 +58,6 @@ class CanteiroController
                 'horta_nome' => $canteiro->horta->nome_da_horta ?? '—',
                 'horta_uuid' => $canteiro->horta_uuid,
                 'plantio_atual' => $canteiro->plantio_atual ?? '—',
-                'data_ultima_colheita' => $canteiro->data_ultima_colheita ?? null,
                 'status' => $canteiro->status ?? 'Disponível',
                 'ativo' => !$canteiro->excluido,
             ];
@@ -93,12 +106,11 @@ class CanteiroController
                 'status' => $canteiro->status ?? 'Disponível',
                 'localizacao' => $canteiro->localizacao ?? '',
                 'plantio_atual' => $canteiro->plantio_atual ?? '',
-                'data_ultima_colheita' => $canteiro->data_ultima_colheita ?? null,
                 'horta_uuid' => $canteiro->horta_uuid,
                 'horta_nome' => $canteiro->horta->nome_da_horta ?? '',
                 'ativo' => !$canteiro->excluido,
                 'historico' => $vinculosFormatados,
-            ];
+            ] + $this->canteiristaAtual($canteiro->uuid);
 
             $response->getBody()->write(json_encode($canteiroFormatado));
             return $response->withStatus(200);
@@ -122,14 +134,8 @@ class CanteiroController
         ];
         $data = (array)$request->getParsedBody();
         try {
-            $canteiro = \Illuminate\Database\Capsule\Manager::connection()->transaction(function () use ($data, $payloadUsuarioLogado) {
-                if (!empty($data['usuario_uuid'])) $data['status'] = 'Ocupado';
-                $canteiro = $this->canteiroService->create($data, $payloadUsuarioLogado);
-                if (!empty($data['usuario_uuid'])) {
-                    $this->canteiroEUsuarioService->createOwnershipRelation($canteiro->uuid, $data['usuario_uuid'], $payloadUsuarioLogado);
-                }
-                return $canteiro;
-            });
+            // Canteirista é atribuído só na edição do canteiro
+            $canteiro = $this->canteiroService->create($data, $payloadUsuarioLogado);
 
             // Formatar resposta
             $canteiroFormatado = [
@@ -139,7 +145,6 @@ class CanteiroController
                 'status' => $canteiro->status ?? 'Disponível',
                 'localizacao' => $canteiro->localizacao ?? '',
                 'plantio_atual' => $canteiro->plantio_atual ?? '',
-                'data_ultima_colheita' => $canteiro->data_ultima_colheita ?? null,
                 'horta_uuid' => $canteiro->horta_uuid,
                 'ativo' => !$canteiro->excluido,
             ];
@@ -176,10 +181,9 @@ class CanteiroController
                 'status' => $canteiro->status ?? 'Disponível',
                 'localizacao' => $canteiro->localizacao ?? '',
                 'plantio_atual' => $canteiro->plantio_atual ?? '',
-                'data_ultima_colheita' => $canteiro->data_ultima_colheita ?? null,
                 'horta_uuid' => $canteiro->horta_uuid,
                 'ativo' => !$canteiro->excluido,
-            ];
+            ] + $this->canteiristaAtual($canteiro->uuid);
 
             $response->getBody()->write(json_encode($canteiroFormatado));
             return $response->withStatus(200);
@@ -263,7 +267,10 @@ class CanteiroController
         
         // Formatar resposta para o frontend
         $politica = PoliticaDeDadosSensiveis::daRequisicao($request);
-        $canteirosFormatados = $canteiros->map(function($canteiro) use ($politica) {
+        $canteiristasPorUsuario = CanteiristaModel::where('excluido', 0)
+            ->whereIn('usuario_uuid', $canteiros->flatMap(fn($c) => $c->usuarios->pluck('uuid'))->unique()->values())
+            ->pluck('uuid', 'usuario_uuid');
+        $canteirosFormatados = $canteiros->map(function($canteiro) use ($politica, $canteiristasPorUsuario) {
             $usuario = $canteiro->usuarios->first();
             return [
                 'id' => $canteiro->uuid,
@@ -272,7 +279,6 @@ class CanteiroController
                 'status' => $canteiro->status ?? 'Disponível',
                 'localizacao' => $canteiro->localizacao ?? '',
                 'plantio_atual' => $canteiro->plantio_atual ?? '',
-                'data_ultima_colheita' => $canteiro->data_ultima_colheita ?? null,
                 'horta_nome' => $canteiro->horta->nome_da_horta ?? '—',
                 'horta_uuid' => $canteiro->horta_uuid,
                 'usuario_responsavel' => $usuario ? $usuario->nome_completo : '—',
@@ -280,6 +286,8 @@ class CanteiroController
                 'usuario_responsavel_uuid' => $usuario ? $usuario->uuid : null,
                 'usuario_responsavel_tipo_vinculo' => $usuario ? $usuario->pivot->tipo_vinculo : null,
                 'usuario_responsavel_percentual' => $usuario ? $usuario->pivot->percentual_responsabilidade : null,
+                'canteirista_uuid' => $usuario ? ($canteiristasPorUsuario[$usuario->uuid] ?? null) : null,
+                'data_inicio_canteirista' => $usuario ? substr((string) $usuario->pivot->data_inicio, 0, 10) : null,
                 'ativo' => !$canteiro->excluido,
             ];
         });

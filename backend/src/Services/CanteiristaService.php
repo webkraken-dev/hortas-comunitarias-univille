@@ -8,6 +8,8 @@ use App\Repositories\CanteiroRepository;
 use App\Repositories\CanteiristaRepository;
 use App\Repositories\CargoRepository;
 use App\Repositories\HortaRepository;
+use App\Repositories\MensalidadeDaAssociacaoRepository;
+use Illuminate\Database\Capsule\Manager as DB;
 use Exception;
 use Ramsey\Uuid\Nonstandard\Uuid;
 
@@ -17,7 +19,10 @@ use Ramsey\Uuid\Nonstandard\Uuid;
  * - admin_associacao_geral: canteiristas das hortas da sua associação.
  * - admin_horta_geral: canteiristas da sua horta.
  * - canteirista: só consulta o próprio cadastro.
- * Cadastrar, editar, excluir, ativar e desativar é só para os cargos de administração.
+ * Cadastrar, editar, ativar e desativar é só para os cargos de administração.
+ * Canteirista nunca é excluído: só inativado (as mensalidades em aberto são canceladas e os
+ * canteiros dele ficam disponíveis). A horta vem da sessão de quem cadastra e os canteiros são
+ * atribuídos só na edição do canteiro (AtribuicaoDeCanteiroService).
  */
 class CanteiristaService
 {
@@ -30,6 +35,8 @@ class CanteiristaService
     protected UsuarioService $usuarioService;
     protected HortaRepository $hortaRepository;
     protected CargoService $cargoService;
+    protected AtribuicaoDeCanteiroService $atribuicao;
+    protected MensalidadeDaAssociacaoRepository $mensalidadeRepository;
 
     public function __construct(CanteiristaRepository $CanteiristaRepository,
         CanteiroRepository $canteiroRepository,
@@ -37,9 +44,13 @@ class CanteiristaService
         CargoRepository $cargoRepository,
         UsuarioService $usuarioService,
         HortaRepository $hortaRepository,
-        CargoService $cargoService
+        CargoService $cargoService,
+        AtribuicaoDeCanteiroService $atribuicao,
+        MensalidadeDaAssociacaoRepository $mensalidadeRepository
     )
     {
+        $this->atribuicao = $atribuicao;
+        $this->mensalidadeRepository = $mensalidadeRepository;
         $this->hortaRepository = $hortaRepository;
         $this->cargoService = $cargoService;
         $this->CanteiristaRepository = $CanteiristaRepository;
@@ -93,8 +104,13 @@ class CanteiristaService
     {
         $this->verificarCargoAdmin($payloadUsuarioLogado);
 
-        $canteiros = $data['canteiros'] ?? [];
+        // Canteiros são atribuídos só na edição do canteiro
         unset($data['canteiros']);
+
+        // A horta vem da sessão; só o admin da plataforma (sem horta na sessão) informa a horta
+        if ($this->getCargoSlug($payloadUsuarioLogado) !== 'admin_plataforma' || empty($data['horta_uuid'])) {
+            $data['horta_uuid'] = $payloadUsuarioLogado['horta_uuid'] ?? null;
+        }
 
         if (empty($data['cpf'])) {
             throw new Exception("Cpf é obrigatório");
@@ -106,7 +122,7 @@ class CanteiristaService
             throw new Exception("Telefone é obrigatório");
         }
         if (empty($data['horta_uuid'])) {
-            throw new Exception("Horta é obrigatória");
+            throw new Exception("Sua sessão não tem horta vinculada para cadastrar o canteirista");
         }
 
         $usuarioData = [
@@ -166,14 +182,7 @@ class CanteiristaService
         $data['ativo'] = 1;
         $data['excluido'] = 0;
 
-        $Canteirista = $this->CanteiristaRepository->create($data);
-
-        if (!empty($canteiros)) {
-            $this->syncCanteiros($Canteirista, $canteiros, $payloadUsuarioLogado['usuario_uuid']);
-            $Canteirista->refresh();
-        }
-
-        return $Canteirista;
+        return $this->CanteiristaRepository->create($data);
     }
 
     public function update(string $uuid, array $data, array $payloadUsuarioLogado)
@@ -182,12 +191,10 @@ class CanteiristaService
         if (!$this->findByUuid($uuid, $payloadUsuarioLogado)) {
             return null;
         }
-        if (!empty($data['horta_uuid'])) {
-            $this->verificarHortaNoEscopo($data['horta_uuid'], $payloadUsuarioLogado);
-        }
-
-        $canteiros = $data['canteiros'] ?? [];
-        unset($data['canteiros']);
+        // Horta e canteiros não mudam por aqui: a horta é a do cadastro e o canteiro é atribuído na edição dele.
+        // Ativo/inativo tem regra própria (ativar/desativar).
+        $ativo = array_key_exists('ativo', $data) ? filter_var($data['ativo'], FILTER_VALIDATE_BOOLEAN) : null;
+        unset($data['canteiros'], $data['horta_uuid'], $data['ativo'], $data['excluido']);
 
         $usuarioData = [];
         foreach (['nome_completo', 'cpf', 'email', 'senha', 'data_de_nascimento', 'apelido', 'endereco_uuid'] as $field) {
@@ -222,56 +229,19 @@ class CanteiristaService
 
         $Canteirista = $this->CanteiristaRepository->update($uuid, $data);
 
-        if ($Canteirista && !empty($canteiros)) {
-            $this->syncCanteiros($Canteirista, $canteiros, $payloadUsuarioLogado['usuario_uuid']);
-            $Canteirista->refresh();
+        if ($Canteirista && $ativo !== null && $ativo !== (bool) $Canteirista->ativo) {
+            $Canteirista = $ativo
+                ? $this->ativar($uuid, $payloadUsuarioLogado)
+                : $this->desativar($uuid, $payloadUsuarioLogado);
         }
 
         return $Canteirista;
     }
 
-    private function syncCanteiros(CanteiristaModel $Canteirista, array $canteiros, string $usuarioUuid)
-    {
-        $syncData = [];
-
-        // agora $canteiros é um array simples de UUIDs de canteiro
-        foreach ($canteiros as $canteiroUuid) {
-            $cant = $this->canteiroRepository->findByUuid($canteiroUuid);
-
-            if (!$cant) {
-                throw new Exception("Canteiro não encontrado: $canteiroUuid");
-            }
-
-            if (empty($canteiroUuid)) {
-                throw new Exception('UUID do canteiro é obrigatório em cada entrada de canteiros.');
-            }
-
-            if ($cant['horta_uuid'] !== $Canteirista->horta_uuid) {
-                throw new Exception('O canteiro a ser adicionado deve pertencer à mesma horta do Canteirista.');
-            }
-
-            $syncData[$canteiroUuid] = [
-                'uuid' => Uuid::uuid1()->toString(),
-                'ativo' => 1,
-                'excluido' => 0,
-                'usuario_criador_uuid' => $usuarioUuid,
-                'usuario_alterador_uuid' => $usuarioUuid,
-            ];
-        }
-
-        $Canteirista->canteiros()->sync($syncData);
-    }
-
+    // Canteirista não se exclui (tem histórico de mensalidades e canteiros): só se inativa
     public function delete(string $uuid, array $payloadUsuarioLogado)
     {
-        $this->verificarCargoAdmin($payloadUsuarioLogado);
-        $Canteirista = $this->findByUuid($uuid, $payloadUsuarioLogado);
-
-        if (!$Canteirista) {
-            throw new Exception("Canteirista não encontrado");
-        }
-
-        return $this->CanteiristaRepository->delete($uuid);
+        throw new AcessoNegadoException('Canteirista não pode ser excluído. Inative o cadastro.');
     }
 
     /**
@@ -302,13 +272,18 @@ class CanteiristaService
      */
     public function desativar(string $uuid, array $payloadUsuarioLogado, ?string $motivo = null): ?CanteiristaModel
     {
-        return $this->setStatusAcesso(
-            $uuid,
-            'inativo',
-            date('Y-m-d H:i:s'),
-            $motivo,
-            $payloadUsuarioLogado
-        );
+        return DB::connection()->transaction(function () use ($uuid, $payloadUsuarioLogado, $motivo) {
+            $canteirista = $this->setStatusAcesso($uuid, 'inativo', date('Y-m-d H:i:s'), $motivo, $payloadUsuarioLogado);
+            if (!$canteirista) {
+                return null;
+            }
+
+            // Inativo: mensalidades em aberto canceladas e canteiros liberados (ficam disponíveis)
+            $this->mensalidadeRepository->cancelarEmAbertoDoUsuario($canteirista->usuario_uuid, $payloadUsuarioLogado['usuario_uuid']);
+            $this->atribuicao->liberarCanteirosDoCanteirista($canteirista, $payloadUsuarioLogado['usuario_uuid']);
+
+            return $this->CanteiristaRepository->findByUuid($uuid);
+        });
     }
 
     private function setStatusAcesso(
@@ -340,8 +315,8 @@ class CanteiristaService
             $payloadUsuarioLogado
         );
 
-        // Atualiza o usuario_alterador_uuid do canteirista para refletir a ação.
         $this->CanteiristaRepository->update($uuid, [
+            'ativo' => $status === 'ativo' ? 1 : 0,
             'usuario_alterador_uuid' => $payloadUsuarioLogado['usuario_uuid'],
         ]);
 

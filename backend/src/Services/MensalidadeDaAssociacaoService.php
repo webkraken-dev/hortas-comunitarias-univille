@@ -11,6 +11,9 @@ use Ramsey\Uuid\Uuid;
 
 class MensalidadeDaAssociacaoService
 {
+    // Limite do lançamento em lote (createEmLote)
+    private const MAX_MESES_LOTE = 24;
+
     protected MensalidadeDaAssociacaoRepository $mensalidadeDaAssociacaoRepository;
     protected AssociacaoService $associacaoService;
     protected UsuarioService $usuarioService;
@@ -239,6 +242,78 @@ class MensalidadeDaAssociacaoService
         $data['usuario_alterador_uuid'] = $payloadUsuarioLogado['usuario_uuid'];
 
         return $this->mensalidadeDaAssociacaoRepository->create($data);
+    }
+
+    /**
+     * Lança várias mensalidades de uma vez: uma por mês, de mes_inicio a mes_fim (YYYY-MM),
+     * todas vencendo no dia_vencimento (em meses mais curtos, no último dia do mês).
+     * Meses em que o canteirista já tem mensalidade (não cancelada) são pulados.
+     *
+     * @return array{criadas: MensalidadeDaAssociacaoModel[], meses_ignorados: string[]}
+     */
+    public function createEmLote(array $data, array $payloadUsuarioLogado): array {
+        $this->assertAdminDaHorta($payloadUsuarioLogado, 'create');
+
+        if (empty($data['usuario_uuid'])) {
+            throw new \InvalidArgumentException('Canteirista é obrigatório');
+        }
+        $valor = filter_var($data['valor_em_centavos'] ?? null, FILTER_VALIDATE_INT);
+        if (!$valor || $valor <= 0) {
+            throw new \InvalidArgumentException('Valor deve ser maior que zero');
+        }
+        $dia = filter_var($data['dia_vencimento'] ?? null, FILTER_VALIDATE_INT);
+        if (!$dia || $dia < 1 || $dia > 31) {
+            throw new \InvalidArgumentException('Dia de vencimento deve ser entre 1 e 31');
+        }
+
+        $inicio = \DateTimeImmutable::createFromFormat('!Y-m', (string) ($data['mes_inicio'] ?? ''));
+        $fim = \DateTimeImmutable::createFromFormat('!Y-m', (string) ($data['mes_fim'] ?? ''));
+        if (!$inicio || !$fim || $inicio->format('Y-m') !== $data['mes_inicio'] || $fim->format('Y-m') !== $data['mes_fim']) {
+            throw new \InvalidArgumentException('Período inválido: informe mês inicial e final (AAAA-MM)');
+        }
+        if ($fim < $inicio) {
+            throw new \InvalidArgumentException('O mês final não pode ser anterior ao inicial');
+        }
+        $quantidade = ((int) $fim->format('Y') - (int) $inicio->format('Y')) * 12 + (int) $fim->format('n') - (int) $inicio->format('n') + 1;
+        if ($quantidade > self::MAX_MESES_LOTE) {
+            throw new \InvalidArgumentException('O período pode ter no máximo ' . self::MAX_MESES_LOTE . ' meses');
+        }
+
+        $this->assertCanteiristaDaHorta($data['usuario_uuid'], $payloadUsuarioLogado);
+        $usuario = $this->usuarioService->findByUuid($data['usuario_uuid'], $payloadUsuarioLogado);
+        if (($usuario->status_de_acesso ?? null) === 'inativo') {
+            throw new \InvalidArgumentException('Canteirista inativo não recebe mensalidade');
+        }
+
+        $jaLancados = $this->mensalidadeDaAssociacaoRepository->mesesComMensalidade(
+            $data['usuario_uuid'], $inicio->format('Y-m-01'), $fim->format('Y-m-t')
+        );
+
+        return \Illuminate\Database\Capsule\Manager::connection()->transaction(function () use ($data, $payloadUsuarioLogado, $valor, $dia, $inicio, $quantidade, $jaLancados) {
+            $criadas = [];
+            $ignorados = [];
+            for ($i = 0; $i < $quantidade; $i++) {
+                $mes = $inicio->modify("+{$i} month");
+                if (in_array($mes->format('Y-m'), $jaLancados, true)) {
+                    $ignorados[] = $mes->format('Y-m');
+                    continue;
+                }
+                $vencimento = $mes->setDate((int) $mes->format('Y'), (int) $mes->format('n'), min($dia, (int) $mes->format('t')));
+                $criadas[] = $this->mensalidadeDaAssociacaoRepository->create([
+                    'uuid' => Uuid::uuid1()->toString(),
+                    'usuario_uuid' => $data['usuario_uuid'],
+                    'associacao_uuid' => $payloadUsuarioLogado['associacao_uuid'],
+                    'valor_em_centavos' => $valor,
+                    'data_vencimento' => $vencimento->format('Y-m-d'),
+                    'status' => 0,
+                    'dias_atraso' => 0,
+                    'excluido' => 0,
+                    'usuario_criador_uuid' => $payloadUsuarioLogado['usuario_uuid'],
+                    'usuario_alterador_uuid' => $payloadUsuarioLogado['usuario_uuid'],
+                ]);
+            }
+            return ['criadas' => $criadas, 'meses_ignorados' => $ignorados];
+        });
     }
 
     public function update(string $uuid, array $data, array $payloadUsuarioLogado): MensalidadeDaAssociacaoModel {

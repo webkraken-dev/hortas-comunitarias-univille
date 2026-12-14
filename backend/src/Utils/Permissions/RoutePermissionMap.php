@@ -16,12 +16,6 @@ class RoutePermissionMap
         '/associacoes/{uuid} PUT'                                   => ['associacoes_put'],
         '/associacoes/{uuid} DELETE'                                => ['associacoes_delete'],
 
-        // ==== Canteiros e Usuários ====
-        '/canteiros-e-usuarios GET'                                 => ['canteiros_e_usuarios_get'],
-        '/canteiros-e-usuarios/{uuid} GET'                          => ['canteiros_e_usuarios_get_uuid'],
-        '/canteiros-e-usuarios POST'                                => ['canteiros_e_usuarios_post'],
-        '/canteiros-e-usuarios/{uuid} PUT'                          => ['canteiros_e_usuarios_put'],
-        '/canteiros-e-usuarios/{uuid} DELETE'                       => ['canteiros_e_usuarios_delete'],
 
         // ==== Canteiros ====
         '/canteiros GET'                                            => ['canteiros_get'],
@@ -141,6 +135,7 @@ class RoutePermissionMap
         '/mensalidades-da-associacao/associacao/{uuid} GET'         => ['mensalidades_da_associacao_get_associacao'],
         '/mensalidades-da-associacao/usuario/{uuid} GET'            => ['mensalidades_da_associacao_get_usuario'],
         '/mensalidades-da-associacao POST'                          => ['mensalidades_da_associacao_post'],
+        '/mensalidades-da-associacao/lote POST'                     => ['mensalidades_da_associacao_post'],
         '/mensalidades-da-associacao/{uuid} PUT'                    => ['mensalidades_da_associacao_put'],
         '/mensalidades-da-associacao/{uuid} DELETE'                 => ['mensalidades_da_associacao_delete'],
 

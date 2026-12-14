@@ -486,7 +486,8 @@ export default {
       return (CARGOS_ATRIBUIVEIS[cargoLogado] || []).includes(slugDoCargo(usuario))
     }
 
-    const podeExcluir = usuario => !!usuario && usuario.uuid !== eu.usuario_uuid && podeEditar(usuario)
+    // Canteirista nunca é excluído: só inativado, na tela de Canteiristas
+    const podeExcluir = usuario => !!usuario && usuario.uuid !== eu.usuario_uuid && podeEditar(usuario) && slugDoCargo(usuario) !== 'canteirista'
 
     // ---------- Visualizar (modal com as permissões individuais) ----------
     const usuarioSelecionado = ref(null)

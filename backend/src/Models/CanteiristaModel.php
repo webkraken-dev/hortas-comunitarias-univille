@@ -63,19 +63,20 @@ class CanteiristaModel extends Model
         return $this->belongsTo(UsuarioModel::class, 'usuario_uuid', 'uuid');
     }
 
+    // Canteiros atuais: vínculo vigente em canteiros_e_usuarios (único lugar do vínculo, gravado
+    // só pela edição do canteiro — AtribuicaoDeCanteiroService)
     public function canteiros()
     {
         return $this->belongsToMany(
             CanteiroModel::class,
-            'canteiristas_canteiros',
-            'canteirista_uuid',
-            'canteiro_uuid'
-        )->withPivot([
-            'uuid',
-            'ativo',
-            'excluido',
-            'usuario_criador_uuid',
-            'usuario_alterador_uuid',
-        ]);
+            'canteiros_e_usuarios',
+            'usuario_uuid',
+            'canteiro_uuid',
+            'usuario_uuid',
+            'uuid'
+        )->withPivot(['uuid', 'data_inicio', 'ativo', 'excluido'])
+            ->wherePivot('ativo', 1)
+            ->wherePivot('excluido', 0)
+            ->where('canteiros.excluido', 0);
     }
 }

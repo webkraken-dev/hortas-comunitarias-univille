@@ -87,6 +87,23 @@ class MensalidadeDaAssociacaoController
         return $response->withStatus(201);
     }
 
+    // POST /mensalidades-da-associacao/lote
+    // Body: { usuario_uuid, valor_em_centavos, mes_inicio: "AAAA-MM", mes_fim: "AAAA-MM", dia_vencimento: 1..31 }
+    public function createEmLote(Request $request, Response $response)
+    {
+        $payloadUsuarioLogado = [
+            'usuario_uuid' => $request->getAttribute('usuario_uuid'),
+            'cargo_uuid' => $request->getAttribute('cargo_uuid'),
+            'associacao_uuid' => $request->getAttribute('associacao_uuid'),
+            'horta_uuid' => $request->getAttribute('horta_uuid'),
+        ];
+        $data = (array)$request->getParsedBody();
+        $resultado = $this->mensalidadeDaAssociacaoService->createEmLote($data, $payloadUsuarioLogado);
+
+        $response->getBody()->write(json_encode($resultado));
+        return $response->withStatus(201);
+    }
+
     public function update(Request $request, Response $response, array $args)
     {
         $payloadUsuarioLogado = [

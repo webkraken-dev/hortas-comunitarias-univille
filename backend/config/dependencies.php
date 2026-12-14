@@ -44,8 +44,7 @@
     $notificacaoBindings = require __DIR__ . '/notificacao_bindings.php';
     $notificacaoBindings($containerBuilder);
 
-    $canteiroEUsuarioBindings = require __DIR__ . '/canteiro_e_usuario_bindings.php';
-    $canteiroEUsuarioBindings($containerBuilder);        $permissaoBindings = require __DIR__ . '/permissao_bindings.php';
+        $permissaoBindings = require __DIR__ . '/permissao_bindings.php';
         $permissaoBindings($containerBuilder);
 
         $permissaoDeCargoBindings = require __DIR__ . '/permissao_de_cargo_bindings.php';

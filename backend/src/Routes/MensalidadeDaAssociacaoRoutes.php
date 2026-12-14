@@ -10,6 +10,7 @@ return function (RouteCollectorProxy $app) {
         $group->get('/associacao/{uuid}', MensalidadeDaAssociacaoController::class . ':getByAssociacao');
         $group->get('/usuario/{uuid}', MensalidadeDaAssociacaoController::class . ':getByUsuario');
         $group->post('', MensalidadeDaAssociacaoController::class . ':create');
+        $group->post('/lote', MensalidadeDaAssociacaoController::class . ':createEmLote');
         $group->put('/{uuid}', MensalidadeDaAssociacaoController::class . ':update');
         $group->delete('/{uuid}', MensalidadeDaAssociacaoController::class . ':delete');});
 };

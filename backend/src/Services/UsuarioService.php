@@ -175,6 +175,14 @@ class UsuarioService
             $cargo = $this->cargoService->findByUuidInternal($payloadUsuarioLogado['cargo_uuid']);
             $this->verificarCargoAtribuivel($cargo->slug, $data['cargo_uuid'] ?? null);
 
+            // Canteirista sempre pertence a uma horta: sem horta informada, usa a da sessão
+            if ($this->ehCargoCanteirista($data['cargo_uuid'] ?? null) && empty($data['horta_uuid'])) {
+                $data['horta_uuid'] = $payloadUsuarioLogado['horta_uuid'] ?? null;
+                if (empty($data['horta_uuid'])) {
+                    throw new \InvalidArgumentException('Informe a horta do canteirista');
+                }
+            }
+
             switch ($cargo->slug) {
                 case "admin_plataforma":
                     v::key('nome_completo', v::stringType()->notEmpty())
@@ -238,7 +246,7 @@ class UsuarioService
                         $this->chaveService->findByUuid($data['chave_uuid'], $payloadUsuarioLogado);
                     }
 
-                    return $this->usuarioRepository->create($data);
+                    return $this->garantirCadastroDeCanteirista($this->usuarioRepository->create($data), $uuidUsuarioLogado);
                     break;
                 case 'admin_associacao_geral':
                     v::key('nome_completo', v::stringType()->notEmpty())
@@ -307,7 +315,7 @@ class UsuarioService
                             throw new AcessoNegadoException('Chave inválida para horta que não é de sua associação UUID');
                         }
                     }
-                    return $this->usuarioRepository->create($data);
+                    return $this->garantirCadastroDeCanteirista($this->usuarioRepository->create($data), $uuidUsuarioLogado);
                     break;
                 case 'admin_horta_geral':
                     v::key('nome_completo', v::stringType()->notEmpty())
@@ -374,7 +382,7 @@ class UsuarioService
                             throw new AcessoNegadoException('Chave inválida para sua horta UUID');
                         }
                     }
-                    return $this->usuarioRepository->create($data);
+                    return $this->garantirCadastroDeCanteirista($this->usuarioRepository->create($data), $uuidUsuarioLogado);
                     break;
                 default:
                     throw new AcessoNegadoException('Você não tem permissão para criar usuários');
@@ -491,7 +499,52 @@ class UsuarioService
 
         $data['usuario_alterador_uuid'] = $uuidUsuarioLogado;
 
-        return $this->usuarioRepository->update($usuario, $data);
+        return $this->garantirCadastroDeCanteirista($this->usuarioRepository->update($usuario, $data), $uuidUsuarioLogado);
+    }
+
+    private function ehCargoCanteirista(?string $cargoUuid): bool
+    {
+        if (empty($cargoUuid)) {
+            return false;
+        }
+        try {
+            return $this->cargoService->findByUuidInternal($cargoUuid)->slug === 'canteirista';
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Usuário com cargo de canteirista precisa do cadastro em canteiristas (é dele que a tela
+     * "Canteiristas", a atribuição de canteiros e as mensalidades partem). Cria se faltar e
+     * mantém a horta do cadastro igual à do usuário.
+     */
+    private function garantirCadastroDeCanteirista(UsuarioModel $usuario, string $uuidUsuarioLogado): UsuarioModel
+    {
+        if (!$this->ehCargoCanteirista($usuario->cargo_uuid) || empty($usuario->horta_uuid)) {
+            return $usuario;
+        }
+
+        $canteirista = $this->canteiristaRepository->findByUsuarioUuid($usuario->uuid);
+        if (!$canteirista) {
+            $this->canteiristaRepository->create([
+                'uuid' => Uuid::uuid1()->toString(),
+                'horta_uuid' => $usuario->horta_uuid,
+                'usuario_uuid' => $usuario->uuid,
+                'telefone' => null,
+                'ativo' => in_array((string) $usuario->status_de_acesso, ['inativo', 'bloqueado', '0'], true) ? 0 : 1,
+                'excluido' => 0,
+                'usuario_criador_uuid' => $uuidUsuarioLogado,
+                'usuario_alterador_uuid' => $uuidUsuarioLogado,
+            ]);
+        } elseif ($canteirista->horta_uuid !== $usuario->horta_uuid) {
+            $this->canteiristaRepository->update($canteirista->uuid, [
+                'horta_uuid' => $usuario->horta_uuid,
+                'usuario_alterador_uuid' => $uuidUsuarioLogado,
+            ]);
+        }
+
+        return $usuario;
     }
 
 
@@ -504,6 +557,11 @@ class UsuarioService
 
         $cargo = $this->cargoService->findByUuidInternal($payloadUsuarioLogado['cargo_uuid']);
         $this->verificarUsuarioGerenciavel($cargo->slug, $usuario, $payloadUsuarioLogado);
+
+        // Canteirista nunca é excluído (histórico de mensalidades e canteiros): só inativado na tela de canteiristas
+        if ($this->ehCargoCanteirista($usuario->cargo_uuid) || $this->canteiristaRepository->findByUsuarioUuid($usuario->uuid)) {
+            throw new AcessoNegadoException('Canteirista não pode ser excluído. Inative-o na tela de Canteiristas.');
+        }
 
         switch ($cargo->slug) {
             case "admin_plataforma":

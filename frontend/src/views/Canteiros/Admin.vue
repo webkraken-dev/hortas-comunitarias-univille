@@ -91,7 +91,7 @@
               <th>CPF</th>
               <th>Horta</th>
               <th>Plantio</th>
-              <th>Última Colheita</th>
+              <th>Assumiu em</th>
               <th>Status</th>
               <th class="text-end">Ações</th>
             </tr>
@@ -106,7 +106,7 @@
               <td>{{ c.usuario_responsavel_cpf || '—' }}</td>
               <td>{{ c.horta_nome || '—' }}</td>
               <td>{{ c.plantio_atual || '—' }}</td>
-              <td>{{ formatarData(c.data_ultima_colheita) }}</td>
+              <td>{{ formatarData(c.data_inicio_canteirista) }}</td>
               <td>
                 <span class="badge" :class="classeStatus(c.status)">
                   {{ c.status }}
@@ -145,7 +145,7 @@
         <p><strong>Canteirista:</strong> {{ detalhe.usuario_responsavel || '—' }}</p>
         <p><strong>CPF:</strong> {{ detalhe.usuario_responsavel_cpf || '—' }}</p>
         <p><strong>Plantio Atual:</strong> {{ detalhe.plantio_atual || '—' }}</p>
-        <p><strong>Última Colheita:</strong> {{ formatarData(detalhe.data_ultima_colheita) }}</p>
+        <p><strong>Canteirista assumiu em:</strong> {{ formatarData(detalhe.data_inicio_canteirista) }}</p>
         <p><strong>Status:</strong> {{ detalhe.status }}</p>
 
 
