@@ -102,16 +102,13 @@
 <script>
 import { ref, computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
-import { ADMINS, ADMIN_ASSOCIACAO, NOMES_DOS_CARGOS } from '@/utils/permissoes'
-import { situacao, tipoDoCargo } from '@/store/modules/mensalidades'
+import { ADMINS, NOMES_DOS_CARGOS } from '@/utils/permissoes'
+import { situacao } from '@/store/modules/mensalidades'
 import { estoqueBaixo as itemComEstoqueBaixo } from '@/store/modules/inventario'
 import canteirosService from '@/services/canteiros.service'
 import pagamentosService from '@/services/pagamentos.service'
-import dependentesService from '@/services/dependentes.service'
-import associacoesService from '@/services/associacoes.service'
 import inventarioService from '@/services/inventario.service'
 import mensalidadesService from '@/services/mensalidades.service'
-import mensalidadesAssociacaoService from '@/services/mensalidadesAssociacao.service'
 import KpiCard from '@/components/dashboard/KpiCard.vue'
 import PainelCard from '@/components/dashboard/PainelCard.vue'
 import BarraDeStatus from '@/components/dashboard/BarraDeStatus.vue'
@@ -122,8 +119,8 @@ const lista = resposta => {
   return Array.isArray(corpo) ? corpo : Array.isArray(corpo?.data) ? corpo.data : []
 }
 
+// Painel da associação em diante. O administrador da plataforma tem painel próprio (Plataforma/Painel.vue).
 const SUBTITULOS = {
-  admin_plataforma: 'resumo da plataforma',
   admin_associacao_geral: 'resumo da sua associação',
   admin_horta_geral: 'resumo da sua horta',
   canteirista: 'seus canteiros, mensalidades e avisos'
@@ -141,14 +138,12 @@ export default {
     const usuario = computed(() => store.getters['auth/currentUser'])
     const ehCanteirista = computed(() => cargo.value === 'canteirista')
     const ehAdmin = computed(() => ADMINS.includes(cargo.value))
-    // A plataforma cobra as associações; a associação cobra os canteiristas
-    const cobraMensalidades = computed(() => ADMIN_ASSOCIACAO.includes(cargo.value))
+    // A horta cobra (e o canteirista paga) a mensalidade; a associação acompanha
+    const cobraMensalidades = computed(() => cargo.value === 'admin_horta_geral')
 
     const carregando = ref(true)
     const canteiros = ref([])
     const pagamentos = ref([])
-    const dependentes = ref([])
-    const associacoes = ref([])
     const itens = ref([])
     const mensalidades = ref([])
 
@@ -205,29 +200,18 @@ export default {
 
     const itensAbaixoDoMinimo = computed(() => itens.value.filter(itemComEstoqueBaixo))
     const avisosRecentes = computed(() => notificacoes.value.slice(0, 3))
-    const paginaDeMensalidades = computed(() => (cargo.value === 'admin_plataforma' ? '/mensalidades' : '/mensalidades-associacao'))
+    const paginaDeMensalidades = '/mensalidades'
 
     // Indicadores por perfil
     const kpis = computed(() => {
       const canteirosOcupados = { rotulo: 'Canteiros ocupados', valor: `${contar('Ocupado')} de ${canteiros.value.length}`, detalhe: plural(disponiveis.value, 'disponível', 'disponíveis'), icone: 'fa-solid fa-border-all', cor: 'verde', to: '/canteiros' }
       const recebido = { rotulo: 'Recebido no mês', valor: formatarMoeda(totalDoMes.value), detalhe: plural(pagamentosDoMes.value.length, 'pagamento'), icone: 'fa-solid fa-wallet', cor: 'azul', to: '/pagamentos' }
-      const mensalidadesEmAberto = { rotulo: 'Mensalidades em aberto', valor: emAberto.value.length, detalhe: plural(atrasadas.value.length, 'atrasada'), icone: 'fa-solid fa-file-invoice-dollar', cor: 'laranja', to: paginaDeMensalidades.value }
+      const mensalidadesEmAberto = { rotulo: 'Mensalidades em aberto', valor: emAberto.value.length, detalhe: plural(atrasadas.value.length, 'atrasada'), icone: 'fa-solid fa-file-invoice-dollar', cor: 'laranja', to: paginaDeMensalidades }
 
       switch (cargo.value) {
-        case 'admin_plataforma':
-          return [
-            { rotulo: 'Associações', valor: associacoes.value.length, detalhe: 'usando a plataforma', icone: 'fa-solid fa-building', cor: 'roxo', to: '/associacoes' },
-            mensalidadesEmAberto,
-            recebido
-          ]
         case 'admin_associacao_geral':
-          return [canteirosOcupados, mensalidadesEmAberto, recebido]
         case 'admin_horta_geral':
-          return [
-            canteirosOcupados,
-            recebido,
-            { rotulo: 'Dependentes', valor: dependentes.value.length, detalhe: 'ligados aos canteiristas', icone: 'fa-solid fa-children', cor: 'roxo', to: '/dependentes' }
-          ]
+          return [canteirosOcupados, mensalidadesEmAberto, recebido]
         default:
           return [
             { rotulo: 'Meus canteiros', valor: canteiros.value.length, detalhe: `${formatarNumero(areaTotal.value)} m² no total`, icone: 'fa-solid fa-border-all', cor: 'verde', to: '/canteiros' },
@@ -245,7 +229,7 @@ export default {
         const total = formatarMoeda(valorDe(atrasadas.value))
         itensPendentes.push(ehCanteirista.value
           ? { titulo: `Você tem ${plural(atrasadas.value.length, 'mensalidade atrasada', 'mensalidades atrasadas')}`, texto: `Total de ${total}. Se já pagou, avise o administrador da sua horta.`, icone: 'fa-solid fa-triangle-exclamation', cor: 'vermelho' }
-          : { titulo: plural(atrasadas.value.length, 'mensalidade atrasada', 'mensalidades atrasadas'), texto: `Total de ${total}. Registre o pagamento assim que for feito.`, icone: 'fa-solid fa-triangle-exclamation', cor: 'vermelho', link: paginaDeMensalidades.value, acao: 'Ver mensalidades' })
+          : { titulo: plural(atrasadas.value.length, 'mensalidade atrasada', 'mensalidades atrasadas'), texto: cobraMensalidades.value ? `Total de ${total}. Registre o pagamento assim que for feito.` : `Total de ${total}. A cobrança é feita pelas hortas.`, icone: 'fa-solid fa-triangle-exclamation', cor: 'vermelho', link: paginaDeMensalidades, acao: 'Ver mensalidades' })
       }
 
       if (ehAdmin.value && itensAbaixoDoMinimo.value.length) {
@@ -253,7 +237,7 @@ export default {
         itensPendentes.push({ titulo: `${plural(itensAbaixoDoMinimo.value.length, 'item', 'itens')} abaixo do estoque mínimo`, texto: nomes + (itensAbaixoDoMinimo.value.length > 3 ? '…' : ''), icone: 'fa-solid fa-box-open', cor: 'laranja', link: '/inventario', acao: 'Ver inventário' })
       }
 
-      if (ehAdmin.value && cargo.value !== 'admin_plataforma' && disponiveis.value) {
+      if (ehAdmin.value && disponiveis.value) {
         itensPendentes.push({ titulo: plural(disponiveis.value, 'canteiro livre', 'canteiros livres'), texto: 'Pode ser entregue a quem está na fila de espera da horta.', icone: 'fa-solid fa-border-all', cor: 'azul', link: '/canteiros', acao: 'Ver canteiros' })
       }
 
@@ -272,11 +256,8 @@ export default {
         store.dispatch('notificacoes/fetchNotificacoes')
       ]
       if (ehAdmin.value) buscas.push(inventarioService.getItens().then(r => { itens.value = lista(r) }))
-      if (cobraMensalidades.value) buscas.push(mensalidadesService.getAll(tipoDoCargo(cargo.value)).then(r => { mensalidades.value = lista(r) }))
-      if (cargo.value === 'admin_plataforma') buscas.push(associacoesService.getAll().then(r => { associacoes.value = lista(r) }))
-      if (cargo.value === 'admin_horta_geral') buscas.push(dependentesService.getAll().then(r => { dependentes.value = lista(r) }))
-      // O canteirista recebe só as próprias mensalidades (MensalidadeDaAssociacaoService)
-      if (ehCanteirista.value) buscas.push(mensalidadesAssociacaoService.getAll().then(r => { mensalidades.value = lista(r) }))
+      // Mensalidades dos canteiristas: a API já limita ao escopo (associação, horta ou o próprio canteirista)
+      buscas.push(mensalidadesService.getAll('canteirista').then(r => { mensalidades.value = lista(r) }))
 
       await Promise.allSettled(buscas)
       carregando.value = false

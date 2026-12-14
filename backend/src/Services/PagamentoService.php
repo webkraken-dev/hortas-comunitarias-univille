@@ -10,6 +10,7 @@ use App\Repositories\CanteiristaRepository;
 use App\Repositories\HortaRepository;
 use App\Repositories\MensalidadeDaAssociacaoRepository;
 use App\Repositories\MensalidadeDaPlataformaRepository;
+use App\Repositories\UsuarioRepository;
 use Illuminate\Database\Capsule\Manager as DB;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -45,7 +46,8 @@ class PagamentoService
         HortaRepository $hortaRepository,
         CargoService $cargoService,
         private MensalidadeDaAssociacaoRepository $mensalidadeDaAssociacaoRepository,
-        private MensalidadeDaPlataformaRepository $mensalidadeDaPlataformaRepository
+        private MensalidadeDaPlataformaRepository $mensalidadeDaPlataformaRepository,
+        private UsuarioRepository $usuarioRepository
     ) {
         $this->repository = $repository;
         $this->CanteiristaRepository = $CanteiristaRepository;
@@ -193,15 +195,17 @@ class PagamentoService
         return $mensalidade;
     }
 
-    // admin_plataforma: mensalidades da plataforma; admin_associacao_geral: mensalidades da própria associação
+    // plataforma: só o admin da plataforma (associação paga à plataforma).
+    // associacao: só o admin da horta do canteirista — é a horta que cobra o canteirista.
     private function assertPodeLancarPagamento(string $tipo, Model $mensalidade, array $payloadUsuarioLogado): void
     {
         $cargo = $this->getCargoSlug($payloadUsuarioLogado);
 
         $permitido = match ($tipo) {
             'plataforma' => $cargo === 'admin_plataforma',
-            'associacao' => $cargo === 'admin_associacao_geral'
-                && $mensalidade->associacao_uuid === $payloadUsuarioLogado['associacao_uuid'],
+            'associacao' => $cargo === 'admin_horta_geral'
+                && !empty($payloadUsuarioLogado['horta_uuid'])
+                && $this->usuarioRepository->findByUuid($mensalidade->usuario_uuid)?->horta_uuid === $payloadUsuarioLogado['horta_uuid'],
         };
 
         if (!$permitido) {

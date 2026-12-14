@@ -69,6 +69,22 @@
                 </div>
               </div>
               
+              <div class="mb-3">
+                <label for="percentual" class="form-label">Repasse à associação (%)</label>
+                <input
+                  id="percentual"
+                  v-model.number="form.percentual_taxa_associado"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  class="form-control percentual"
+                />
+                <small class="text-muted">
+                  Parte da mensalidade dos canteiristas que a horta repassa ao caixa da associação.
+                </small>
+              </div>
+
               <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-success" :disabled="loading">
                   <span v-if="loading">Salvando...</span>
@@ -100,7 +116,7 @@ export default {
     const router = useRouter()
     const route = useRoute()
 
-    const form = reactive({ nome: '', localizacao: '', telefone: '', responsavel: '' })
+    const form = reactive({ nome: '', localizacao: '', telefone: '', responsavel: '', percentual_taxa_associado: 0 })
     const errors = reactive({ 
       nome: '',
       localizacao: '',
@@ -124,6 +140,7 @@ export default {
         form.localizacao = horta.localizacao || ''
         form.telefone = horta.telefone || ''
         form.responsavel = horta.responsavel || ''
+        form.percentual_taxa_associado = Number(horta.percentual_taxa_associado) || 0
         
       }
     })
@@ -243,3 +260,9 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.percentual {
+  max-width: 160px;
+}
+</style>

@@ -75,6 +75,22 @@
                 </div>
               </div>
               
+              <div class="mb-3">
+                <label for="percentual" class="form-label">Repasse à associação (%)</label>
+                <input
+                  id="percentual"
+                  v-model.number="form.percentual_taxa_associado"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  class="form-control percentual"
+                />
+                <small class="text-muted">
+                  Parte da mensalidade dos canteiristas que a horta repassa ao caixa da associação.
+                </small>
+              </div>
+
               <div class="d-flex gap-2">
                 <button 
                   type="submit" 
@@ -118,6 +134,7 @@ export default {
       localizacao: '',
       telefone: '',
       responsavel: '',
+      percentual_taxa_associado: 0,
       associacao_vinculada_uuid: ''
     })
     
@@ -241,3 +258,9 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.percentual {
+  max-width: 160px;
+}
+</style>

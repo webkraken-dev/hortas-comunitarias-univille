@@ -2,10 +2,22 @@
 // A API é quem garante a permissão; aqui só escondemos o que o perfil não pode usar.
 import { jwtDecode } from 'jwt-decode'
 
+// Dois contextos que não se misturam:
+//  * PLATAFORMA: o administrador da plataforma só cuida das associações clientes, dos planos,
+//    das mensalidades que as associações pagam à plataforma e dos usuários. Não entra em hortas,
+//    canteiros, canteiristas, inventário, pagamentos ou avisos de nenhuma associação.
+//  * ASSOCIAÇÃO em diante: associação → hortas → canteiristas.
 export const PLATAFORMA = ['admin_plataforma']
-export const ADMIN_ASSOCIACAO = ['admin_plataforma', 'admin_associacao_geral']
-export const ADMINS = ['admin_plataforma', 'admin_associacao_geral', 'admin_horta_geral']
+export const ADMIN_ASSOCIACAO = ['admin_associacao_geral']
+export const ADMIN_HORTA = ['admin_horta_geral']
+export const ADMINS = [...ADMIN_ASSOCIACAO, ...ADMIN_HORTA]
 export const TODOS = [...ADMINS, 'canteirista']
+// Gestão de usuários: cada administrador gerencia os usuários do próprio contexto
+export const GESTORES_DE_USUARIOS = [...PLATAFORMA, ...ADMINS]
+
+export function ehPlataforma(cargoSlug) {
+  return PLATAFORMA.includes(cargoSlug)
+}
 
 export const NOMES_DOS_CARGOS = {
   admin_plataforma: 'Administrador da plataforma',
@@ -16,10 +28,12 @@ export const NOMES_DOS_CARGOS = {
 
 // Quem pode criar, editar e excluir em cada cadastro.
 // Quem não está aqui só consulta. O admin de horta não abre Associações nem Hortas:
-// quem configura as hortas é a associação.
+// quem configura as hortas (e o percentual de repasse) é a associação.
+// A mensalidade do canteirista é definida e cobrada pela horta; a associação só acompanha.
 export const ACOES = {
   associacoes: { criar: PLATAFORMA, editar: PLATAFORMA, excluir: PLATAFORMA },
-  hortas: { criar: ADMIN_ASSOCIACAO, editar: ADMIN_ASSOCIACAO, excluir: ADMIN_ASSOCIACAO }
+  hortas: { criar: ADMIN_ASSOCIACAO, editar: ADMIN_ASSOCIACAO, excluir: ADMIN_ASSOCIACAO },
+  mensalidadesCanteiristas: { criar: ADMIN_HORTA, editar: ADMIN_HORTA, excluir: ADMIN_HORTA }
 }
 
 export function podeFazer(cargoSlug, cadastro, acao) {
@@ -56,9 +70,11 @@ export function cargoDoToken() {
   return dadosDoToken().cargo_slug || null
 }
 
-// Cargos que cada perfil pode dar a outro usuário. Espelha CARGOS_ATRIBUIVEIS do UsuarioService.
+// Cargos que cada perfil pode dar a outro usuário (subconjunto de CARGOS_ATRIBUIVEIS do UsuarioService).
+// A plataforma só cria os próprios administradores e o administrador de cada associação;
+// daí para baixo (admin de horta, canteirista) quem cadastra é a associação ou a horta.
 export const CARGOS_ATRIBUIVEIS = {
-  admin_plataforma: ['admin_plataforma', 'admin_associacao_geral', 'admin_horta_geral', 'canteirista'],
+  admin_plataforma: ['admin_plataforma', 'admin_associacao_geral'],
   admin_associacao_geral: ['admin_associacao_geral', 'admin_horta_geral', 'canteirista'],
   admin_horta_geral: ['canteirista']
 }

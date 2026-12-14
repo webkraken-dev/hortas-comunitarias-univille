@@ -1,16 +1,34 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { jwtDecode } from 'jwt-decode'
-import { PLATAFORMA, ADMIN_ASSOCIACAO, ADMINS, TODOS, podeAcessar, avisarAcessoNegado } from '@/utils/permissoes'
+import { PLATAFORMA, ADMIN_ASSOCIACAO, ADMIN_HORTA, ADMINS, TODOS, GESTORES_DE_USUARIOS, ehPlataforma, podeAcessar, avisarAcessoNegado } from '@/utils/permissoes'
 
 // roles: cargos que podem abrir a rota (cargo_slug do JWT). Sem roles = qualquer pessoa logada.
+// O administrador da plataforma tem uma área própria (/plataforma/...) e não abre as páginas
+// de associação, horta e canteirista; os demais perfis não abrem a área da plataforma.
 
 const routes = [
   {
     path: '/',
     name: 'Home',
     component: () => import('@/views/Dashboard/Dashboard.vue'),
+    // Sem roles: o guard manda o admin da plataforma para /plataforma
     meta: { requiresAuth: true }
   },
+
+  // ---------- Área da plataforma ----------
+  {
+    path: '/plataforma',
+    name: 'PlataformaPainel',
+    component: () => import('@/views/Plataforma/Painel.vue'),
+    meta: { requiresAuth: true, roles: PLATAFORMA }
+  },
+  {
+    path: '/plataforma/mensalidades',
+    name: 'PlataformaMensalidades',
+    component: () => import('@/views/Plataforma/Mensalidades.vue'),
+    meta: { requiresAuth: true, roles: PLATAFORMA }
+  },
+
   {
     path: '/login',
     name: 'Login',
@@ -27,7 +45,7 @@ const routes = [
     path: '/associacoes',
     name: 'AssociacoesList',
     component: () => import('@/views/Associacoes/List.vue'),
-    meta: { requiresAuth: true, roles: ADMIN_ASSOCIACAO }
+    meta: { requiresAuth: true, roles: [...PLATAFORMA, ...ADMIN_ASSOCIACAO] }
   },
   {
     path: '/hortas',
@@ -108,17 +126,14 @@ const routes = [
     meta: { requiresAuth: true, roles: ADMINS }
   },
   {
+    // Mensalidades dos canteiristas: a horta define e cobra; a associação acompanha e vê o repasse
     path: '/mensalidades',
     name: 'MensalidadesList',
     component: () => import('@/views/Mensalidades/List.vue'),
-    meta: { requiresAuth: true, roles: ADMIN_ASSOCIACAO }
+    meta: { requiresAuth: true, roles: [...ADMIN_ASSOCIACAO, ...ADMIN_HORTA] }
   },
-  {
-    path: '/mensalidades-associacao',
-    name: 'MensalidadesAssociacaoList',
-    component: () => import('@/views/MensalidadesAssociacao/List.vue'),
-    meta: { requiresAuth: true, roles: ADMIN_ASSOCIACAO }
-  },
+  // Endereço antigo (antes as duas telas se confundiam)
+  { path: '/mensalidades-associacao', redirect: '/mensalidades' },
   {
     path: '/inventario',
     name: 'InventarioList',
@@ -132,7 +147,7 @@ const routes = [
     meta: { requiresAuth: true, roles: ADMINS }
   },
   {
-    path: '/planos',
+    path: '/plataforma/planos',
     name: 'PlanosList',
     component: () => import('@/views/Planos/List.vue'),
     meta: { requiresAuth: true, roles: PLATAFORMA }
@@ -183,7 +198,7 @@ const routes = [
     path: '/usuarios',
     name: 'UsuariosList',
     component: () => import('@/views/Usuarios/List.vue'),
-    meta: { requiresAuth: true, roles: ADMINS }
+    meta: { requiresAuth: true, roles: GESTORES_DE_USUARIOS }
   },
   {
     path: '/perfil',
@@ -191,6 +206,7 @@ const routes = [
     component: () => import('@/views/Perfil/Perfil.vue'),
     meta: { requiresAuth: true }
   },
+  { path: '/planos', redirect: '/plataforma/planos' },
   {
     path: '/:pathMatch(.*)*',
     redirect: '/'
@@ -216,11 +232,14 @@ router.beforeEach((to, from, next) => {
     localStorage.removeItem('user')
   }
   if (to.meta.requiresAuth && !authenticated) return next('/login')
-  if (to.meta.guest && authenticated) return next('/')
+  // Página inicial de cada contexto: a plataforma tem o próprio painel
+  const inicio = ehPlataforma(cargoSlug) ? '/plataforma' : '/'
+  if (to.meta.guest && authenticated) return next(inicio)
+  if (to.path === '/' && inicio !== '/') return next(inicio)
   // Rotas restritas por cargo (cargo_slug do JWT)
   if (!podeAcessar(to, cargoSlug)) {
     avisarAcessoNegado('Essa página não está disponível para o seu perfil.')
-    return next('/')
+    return next(inicio)
   }
   next()
 })

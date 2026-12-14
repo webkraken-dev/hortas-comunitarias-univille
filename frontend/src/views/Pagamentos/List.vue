@@ -49,7 +49,7 @@
               <template v-if="pagamento.mensalidade_uuid">
                 Venc. {{ formatDate(pagamento.mensalidade_vencimento) }}
                 <div class="small text-muted">
-                  {{ pagamento.mensalidade_tipo === 'plataforma' ? 'Mensalidade da plataforma' : 'Mensalidade da associação' }}
+                  {{ pagamento.mensalidade_tipo === 'plataforma' ? 'Mensalidade da plataforma' : 'Mensalidade do canteirista' }}
                 </div>
               </template>
               <span v-else class="text-muted">Avulso</span>
@@ -79,6 +79,7 @@
 </template>
 
 <script>
+import { ADMINS } from '@/utils/permissoes'
 import { ref, computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import { useRouter } from 'vue-router'
@@ -92,10 +93,9 @@ export default {
 
     const pagamentos = computed(() => store.getters['pagamentos/allPagamentos'])
 
-    // Só os administradores lançam, editam e excluem; o canteirista apenas consulta os próprios pagamentos.
-    const podeGerenciar = computed(() =>
-      ['admin_plataforma', 'admin_associacao_geral', 'admin_horta_geral'].includes(store.getters['auth/cargoSlug'])
-    )
+    // Só os administradores lançam, editam e estornam; o canteirista apenas consulta os próprios pagamentos.
+    // (O estorno de pagamento de mensalidade é aceito pela API só para o admin da horta do canteirista.)
+    const podeGerenciar = computed(() => ADMINS.includes(store.getters['auth/cargoSlug']))
 
     const totalPaid = computed(() => {
       return pagamentos.value.reduce((sum, p) => sum + (parseFloat(p.valor) || 0), 0)

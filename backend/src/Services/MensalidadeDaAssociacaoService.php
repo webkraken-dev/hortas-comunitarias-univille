@@ -43,11 +43,8 @@ class MensalidadeDaAssociacaoService
                 ]);
                 
             case 'admin_horta_geral':
-                $usuarios = $this->usuarioService->findAllWhere($payloadUsuarioLogado);
-                return $this->mensalidadeDaAssociacaoRepository->findAllWhere([
-                    'excluido' => 0,
-                    'usuario_uuid' => $usuarios
-                ]);
+                $usuarios = $this->usuarioService->findAllWhere($payloadUsuarioLogado)->pluck('uuid')->all();
+                return $this->mensalidadeDaAssociacaoRepository->findAllDosUsuarios($usuarios);
                 
             case 'canteirista':
             case 'dependente':
@@ -196,24 +193,17 @@ class MensalidadeDaAssociacaoService
     }
 
    public function create(array $data, array $payloadUsuarioLogado): MensalidadeDaAssociacaoModel {
-        $cargo = $this->getCargoSlug($payloadUsuarioLogado);
+        // Regra de negócio: quem define e cobra a mensalidade do canteirista é a horta.
+        // A associação só acompanha (e recebe o repasse); a plataforma não participa.
+        $this->assertAdminDaHorta($payloadUsuarioLogado, 'create');
 
-        switch ($cargo) { 
-            case 'admin_plataforma':
-                // Pode criar para qualquer associação
-                break;
-                
-            case 'admin_associacao_geral':
-                // Só pode criar para sua própria associação
-                if (!empty($data['associacao_uuid']) && $data['associacao_uuid'] !== $payloadUsuarioLogado['associacao_uuid']) {
-                    throw new AcessoNegadoException("Você só pode criar mensalidades para sua própria associação");
-                }
-                $data['associacao_uuid'] = $payloadUsuarioLogado['associacao_uuid'];
-                break;
-
-            default:
-                throw new AcessoNegadoException("Permissão insuficiente 0,1 | create");
+        if (empty($data['usuario_uuid'])) {
+            throw new \InvalidArgumentException('Canteirista é obrigatório');
         }
+        $this->assertCanteiristaDaHorta($data['usuario_uuid'], $payloadUsuarioLogado);
+
+        // A mensalidade fica no CNPJ da associação a que a horta pertence
+        $data['associacao_uuid'] = $payloadUsuarioLogado['associacao_uuid'];
 
         // Status: ver mapa documentado em MensalidadeDaPlataformaService (0 = aguardando pagamento)
         $data['status'] = $data['status'] ?? 0;
@@ -257,24 +247,10 @@ class MensalidadeDaAssociacaoService
             throw new Exception('Mensalidade da Associação não encontrada');
         }
         
-        $cargo = $this->getCargoSlug($payloadUsuarioLogado);
-        
-        switch ($cargo) { 
-            case 'admin_plataforma':
-                // Pode editar qualquer mensalidade
-                break;
-                
-            case 'admin_associacao_geral':
-                // Só pode editar mensalidades da sua associação
-                if ($mensalidadeDaAssociacao->associacao_uuid !== $payloadUsuarioLogado['associacao_uuid']) {
-                    throw new AcessoNegadoException("Você não tem permissão para editar esta mensalidade");
-                }
-                unset($data['associacao_uuid']);
-                break;
-
-            default:
-                throw new AcessoNegadoException("Permissão insuficiente 0,1 | update");
-        }
+        $this->assertAdminDaHorta($payloadUsuarioLogado, 'update');
+        $this->assertCanteiristaDaHorta($mensalidadeDaAssociacao->usuario_uuid, $payloadUsuarioLogado);
+        // A mensalidade não muda de associação nem de canteirista
+        unset($data['associacao_uuid'], $data['usuario_uuid']);
 
         v::key('valor_em_centavos', v::intType()->positive(), false)
         ->key('usuario_uuid', v::uuid(), false)
@@ -309,24 +285,9 @@ class MensalidadeDaAssociacaoService
             throw new Exception('Mensalidade da Associação não encontrada');
         }
         
-        $cargo = $this->getCargoSlug($payloadUsuarioLogado);
-        
-        switch ($cargo) { 
-            case 'admin_plataforma':
-                // Pode deletar qualquer mensalidade
-                break;
-                
-            case 'admin_associacao_geral':
-                // Só pode deletar mensalidades da sua associação
-                if ($mensalidadeDaAssociacao->associacao_uuid !== $payloadUsuarioLogado['associacao_uuid']) {
-                    throw new AcessoNegadoException("Você não tem permissão para deletar esta mensalidade");
-                }
-                break;
-                
-            default:
-                throw new AcessoNegadoException("Permissão insuficiente 0,1 | delete");
-        }
-        
+        $this->assertAdminDaHorta($payloadUsuarioLogado, 'delete');
+        $this->assertCanteiristaDaHorta($mensalidadeDaAssociacao->usuario_uuid, $payloadUsuarioLogado);
+
         $data = [
             'excluido' => 1,
             'usuario_alterador_uuid' => $payloadUsuarioLogado['usuario_uuid'],
@@ -335,6 +296,21 @@ class MensalidadeDaAssociacaoService
         return $this->mensalidadeDaAssociacaoRepository->delete($mensalidadeDaAssociacao, $data);
     }
  
+
+    private function assertAdminDaHorta(array $payloadUsuarioLogado, string $acao): void
+    {
+        if ($this->getCargoSlug($payloadUsuarioLogado) !== 'admin_horta_geral' || empty($payloadUsuarioLogado['horta_uuid'])) {
+            throw new AcessoNegadoException("Só o administrador da horta define e altera a mensalidade dos canteiristas | {$acao}");
+        }
+    }
+
+    private function assertCanteiristaDaHorta(string $usuarioUuid, array $payloadUsuarioLogado): void
+    {
+        $usuario = $this->usuarioService->findByUuid($usuarioUuid, $payloadUsuarioLogado);
+        if (!$usuario || $usuario->horta_uuid !== $payloadUsuarioLogado['horta_uuid']) {
+            throw new AcessoNegadoException('Este canteirista não é da sua horta');
+        }
+    }
 
     private function getCargoSlug(array $payloadUsuarioLogado): string
     {

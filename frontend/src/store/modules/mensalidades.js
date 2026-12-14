@@ -36,10 +36,19 @@ export const situacao = m => {
   return m.data_vencimento && m.data_vencimento < hojeISO() ? 'atrasada' : 'pendente'
 }
 
-// Qual tabela de mensalidades o cargo gerencia: o admin da plataforma cobra as associações
-// (mensalidades da plataforma); o admin da associação cobra os canteiristas (mensalidades da associação)
-export const tipoDoCargo = cargoSlug => (cargoSlug === 'admin_plataforma' ? 'plataforma' : 'associacao')
+// mensalidade_tipo que o backend de pagamentos espera para cada tipo de cobrança
+const TIPO_NO_PAGAMENTO = { plataforma: 'plataforma', canteirista: 'associacao' }
 
+// Mensagem de erro da API (inclui os detalhes de validação, quando vierem)
+export const mensagemDaApi = (err, padrao) => {
+  const data = err?.response?.data
+  if (!data) return padrao
+  const detalhes = data.details ? Object.values(data.details).join(' ') : ''
+  return [data.error || data.message, detalhes].filter(Boolean).join(': ') || padrao
+}
+
+// Cada tela diz qual cobrança quer ver: 'plataforma' (Plataforma/Mensalidades.vue)
+// ou 'canteirista' (Mensalidades/List.vue). O tipo não depende mais do cargo.
 const state = {
   mensalidades: [],
   tipo: null,
@@ -70,8 +79,7 @@ const mutations = {
 }
 
 const actions = {
-  async fetchMensalidades({ commit, rootState }) {
-    const tipo = tipoDoCargo(rootState.auth.user?.cargo_slug)
+  async fetchMensalidades({ commit }, tipo) {
     commit('SET_LOADING', true)
     try {
       const res = await mensalidadesService.getAll(tipo)
@@ -79,14 +87,15 @@ const actions = {
       commit('SET_MENSALIDADES', { list, tipo })
       commit('SET_ERROR', null)
     } catch (err) {
-      commit('SET_ERROR', err.response?.data?.error || err.message)
+      commit('SET_MENSALIDADES', { list: [], tipo })
+      commit('SET_ERROR', mensagemDaApi(err, err.message))
     } finally {
       commit('SET_LOADING', false)
     }
   },
-  async createMensalidade({ commit }, data) {
+  async createMensalidade({ commit, state }, data) {
     try {
-      const res = await mensalidadesService.create({
+      const res = await mensalidadesService.create(state.tipo, {
         ...data,
         status: STATUS.AGUARDANDO,
         dias_atraso: 0
@@ -94,30 +103,33 @@ const actions = {
       commit('ADD_MENSALIDADE', res.data)
       return { success: true, data: res.data }
     } catch (err) {
-      return {
-        success: false,
-        message: err.response?.data?.error || err.response?.data?.message || 'Erro ao criar mensalidade'
-      }
+      return { success: false, message: mensagemDaApi(err, 'Erro ao criar mensalidade') }
+    }
+  },
+  async cancelarMensalidade({ dispatch, state }, mensalidade) {
+    try {
+      await mensalidadesService.update(state.tipo, mensalidade.uuid, { status: STATUS.CANCELADO })
+      await dispatch('fetchMensalidades', state.tipo)
+      return { success: true }
+    } catch (err) {
+      return { success: false, message: mensagemDaApi(err, 'Erro ao cancelar mensalidade') }
     }
   },
   // Lança o pagamento e quita a mensalidade no backend (mesma transação), depois recarrega a lista
   async registrarPagamento({ dispatch, state }, { mensalidade, valor, forma_pagamento, data_pagamento, observacao }) {
     try {
       const res = await pagamentosService.registrarDeMensalidade({
-        mensalidade_tipo: state.tipo,
+        mensalidade_tipo: TIPO_NO_PAGAMENTO[state.tipo],
         mensalidade_uuid: mensalidade.uuid,
         valor,
         forma_pagamento,
         data_pagamento,
         observacao: observacao || null
       })
-      await dispatch('fetchMensalidades')
+      await dispatch('fetchMensalidades', state.tipo)
       return { success: true, data: res.data?.data }
     } catch (err) {
-      return {
-        success: false,
-        message: err.response?.data?.error || 'Erro ao registrar pagamento'
-      }
+      return { success: false, message: mensagemDaApi(err, 'Erro ao registrar pagamento') }
     }
   }
 }

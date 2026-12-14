@@ -1,30 +1,37 @@
 import api from './api'
 
-// tipo: 'plataforma' (associação paga à plataforma) ou 'associacao' (canteirista paga à associação)
-const ENDPOINT = {
+// Há duas cobranças diferentes, cada uma com a sua tabela:
+//  'plataforma': a associação paga à plataforma, conforme o plano (só o admin da plataforma gerencia);
+//  'canteirista': o canteirista paga à horta, que repassa um percentual à associação
+//                 (tabela mensalidades_da_associacao; só o admin da horta gerencia).
+export const ENDPOINT = {
   plataforma: '/mensalidades-da-plataforma',
-  associacao: '/mensalidades-da-associacao'
+  canteirista: '/mensalidades-da-associacao'
+}
+
+const url = tipo => {
+  if (!ENDPOINT[tipo]) throw new Error(`Tipo de mensalidade desconhecido: ${tipo}`)
+  return ENDPOINT[tipo]
 }
 
 export default {
   getAll(tipo, params = {}) {
-    return api.get(ENDPOINT[tipo], { params })
+    return api.get(url(tipo), { params })
   },
 
   getById(tipo, id) {
-    return api.get(`${ENDPOINT[tipo]}/${id}`)
+    return api.get(`${url(tipo)}/${id}`)
   },
 
-  // Só o admin da plataforma gera mensalidades por esta tela (mensalidades da plataforma)
-  create(data) {
-    return api.post(ENDPOINT.plataforma, data)
+  create(tipo, data) {
+    return api.post(url(tipo), data)
   },
 
-  update(id, data) {
-    return api.put(`${ENDPOINT.plataforma}/${id}`, data)
+  update(tipo, id, data) {
+    return api.put(`${url(tipo)}/${id}`, data)
   },
 
-  delete(id) {
-    return api.delete(`${ENDPOINT.plataforma}/${id}`)
+  delete(tipo, id) {
+    return api.delete(`${url(tipo)}/${id}`)
   }
 }

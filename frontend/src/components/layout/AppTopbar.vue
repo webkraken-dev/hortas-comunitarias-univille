@@ -28,7 +28,8 @@
 
     <div class="gg-topbar-acoes">
       <ThemeSelector />
-      <NotificationBell />
+      <!-- Avisos são das hortas e associações; a plataforma não recebe -->
+      <NotificationBell v-if="!plataforma" />
     </div>
   </header>
 </template>
@@ -37,6 +38,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMenu } from '@/composables/useMenu'
+import { ehPlataforma } from '@/utils/permissoes'
 import ThemeSelector from '@/components/layout/ThemeSelector.vue'
 import NotificationBell from '@/components/layout/NotificationBell.vue'
 
@@ -48,7 +50,8 @@ export default {
   emits: ['abrir-menu'],
   setup() {
     const router = useRouter()
-    const { itens } = useMenu()
+    const { itens, cargoSlug } = useMenu()
+    const plataforma = computed(() => ehPlataforma(cargoSlug.value))
     const busca = ref('')
     const buscaAberta = ref(false)
 
@@ -71,7 +74,7 @@ export default {
 
     const fecharBuscaDepois = () => setTimeout(() => { buscaAberta.value = false }, 150)
 
-    return { busca, buscaAberta, resultados, limparBusca, irParaPrimeiro, fecharBuscaDepois }
+    return { plataforma, busca, buscaAberta, resultados, limparBusca, irParaPrimeiro, fecharBuscaDepois }
   }
 }
 </script>

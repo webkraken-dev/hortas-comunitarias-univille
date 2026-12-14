@@ -1,7 +1,35 @@
 // Itens do menu lateral, agrupados por seção.
-// Cada perfil só vê os itens que o router libera para ele (meta.roles em router/index.js),
-// então para mudar quem vê um item basta mudar a rota, não este arquivo.
+// Há dois menus que não se misturam:
+//  * MENU_PLATAFORMA: só o administrador da plataforma (associações clientes, planos,
+//    mensalidades que as associações pagam à plataforma e usuários);
+//  * MENU: associação, horta e canteirista.
+// Dentro de cada menu, cada perfil só vê os itens que o router libera para ele
+// (meta.roles em router/index.js); para mudar quem vê um item basta mudar a rota.
 // labelCanteirista: nome que o canteirista vê no lugar do nome padrão.
+
+export const MENU_PLATAFORMA = [
+  {
+    secao: 'Plataforma',
+    itens: [
+      { to: '/plataforma', label: 'Painel da plataforma', icone: 'fa-solid fa-chart-pie' }
+    ]
+  },
+  {
+    secao: 'Gestão',
+    itens: [
+      { to: '/associacoes', label: 'Associações', icone: 'fa-solid fa-building' },
+      { to: '/plataforma/planos', label: 'Planos', icone: 'fa-solid fa-layer-group' },
+      { to: '/plataforma/mensalidades', label: 'Mensalidades das associações', icone: 'fa-solid fa-file-invoice-dollar' }
+    ]
+  },
+  {
+    secao: 'Administração',
+    itens: [
+      { to: '/usuarios', label: 'Usuários', icone: 'fa-solid fa-users-gear' }
+    ]
+  }
+]
+
 export const MENU = [
   {
     secao: 'Geral',
@@ -13,7 +41,7 @@ export const MENU = [
   {
     secao: 'Hortas',
     itens: [
-      { to: '/associacoes', label: 'Associações', icone: 'fa-solid fa-building' },
+      { to: '/associacoes', label: 'Minha associação', icone: 'fa-solid fa-building' },
       { to: '/hortas', label: 'Hortas', icone: 'fa-solid fa-tree' },
       { to: '/canteiros', label: 'Canteiros', labelCanteirista: 'Meus canteiros', icone: 'fa-solid fa-border-all' },
       { to: '/canteiristas', label: 'Canteiristas', icone: 'fa-solid fa-people-group' },
@@ -24,10 +52,8 @@ export const MENU = [
   {
     secao: 'Financeiro',
     itens: [
-      { to: '/pagamentos', label: 'Pagamentos', labelCanteirista: 'Meus pagamentos', icone: 'fa-solid fa-wallet' },
-      { to: '/mensalidades', label: 'Mensalidades', icone: 'fa-solid fa-file-invoice-dollar' },
-      { to: '/mensalidades-associacao', label: 'Mensalidades da associação', icone: 'fa-solid fa-receipt' },
-      { to: '/planos', label: 'Planos', icone: 'fa-solid fa-layer-group' }
+      { to: '/mensalidades', label: 'Mensalidades dos canteiristas', icone: 'fa-solid fa-file-invoice-dollar' },
+      { to: '/pagamentos', label: 'Pagamentos', labelCanteirista: 'Meus pagamentos', icone: 'fa-solid fa-wallet' }
     ]
   },
   {

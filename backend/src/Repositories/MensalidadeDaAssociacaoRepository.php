@@ -18,6 +18,14 @@ class MensalidadeDaAssociacaoRepository
         return $this->mensalidadeDaAssociacaoModel->where($conditions)->get();
     }
 
+    public function findAllDosUsuarios(array $usuarioUuids): Collection
+    {
+        return $this->mensalidadeDaAssociacaoModel
+            ->whereIn('usuario_uuid', $usuarioUuids)
+            ->where('excluido', 0)
+            ->get();
+    }
+
     // SELECT ... FOR UPDATE: segura a linha até o fim da transação, para dois pagamentos
     // simultâneos da mesma mensalidade não passarem os dois pela checagem de duplicidade
     public function findByUuidParaAtualizar(string $uuid): ?MensalidadeDaAssociacaoModel

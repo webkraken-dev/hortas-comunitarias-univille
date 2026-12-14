@@ -1,7 +1,7 @@
 <template>
   <aside class="gg-sidebar" :class="{ aberto }" aria-label="Menu principal">
     <div class="gg-sidebar-topo">
-      <router-link to="/" class="gg-marca" @click="$emit('fechar')">
+      <router-link :to="inicio" class="gg-marca" @click="$emit('fechar')">
         <span class="gg-marca-icone"><i class="fa-solid fa-leaf"></i></span>
         <span>
           <strong>{{ APP.nome }}</strong>
@@ -50,7 +50,7 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { useRoute, useRouter } from 'vue-router'
 import { APP } from '@/config/app'
-import { NOMES_DOS_CARGOS } from '@/utils/permissoes'
+import { NOMES_DOS_CARGOS, ehPlataforma } from '@/utils/permissoes'
 import { useMenu } from '@/composables/useMenu'
 
 export default {
@@ -73,14 +73,17 @@ export default {
     })
 
     // "/" só fica ativo na própria página inicial; os outros ficam ativos também nas subpáginas
-    const estaAtivo = to => (to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(to + '/'))
+    // "/" e "/plataforma" (páginas iniciais) só ficam ativos na própria página;
+    // os outros ficam ativos também nas subpáginas
+    const inicio = computed(() => (ehPlataforma(cargoSlug.value) ? '/plataforma' : '/'))
+    const estaAtivo = to => (to === '/' || to === '/plataforma' ? route.path === to : route.path === to || route.path.startsWith(to + '/'))
 
     const sair = () => {
       store.dispatch('auth/logout')
       router.push('/login')
     }
 
-    return { APP, secoes, usuario, nomeDoCargo, iniciais, estaAtivo, sair }
+    return { APP, secoes, usuario, nomeDoCargo, iniciais, inicio, estaAtivo, sair }
   }
 }
 </script>
