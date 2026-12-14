@@ -57,7 +57,7 @@
 
     <div class="gg-grade gg-grade-meio">
       <!-- Financeiro: mensalidades do canteirista, ou os últimos pagamentos registrados -->
-      <PainelCard v-if="ehCanteirista" titulo="Minhas mensalidades" icone="fa-solid fa-file-invoice-dollar" link="/pagamentos" texto-link="Meus pagamentos">
+      <PainelCard v-if="ehCanteirista" titulo="Minhas mensalidades" icone="fa-solid fa-file-invoice-dollar" link="/mensalidades" texto-link="Ver minhas mensalidades">
         <ul v-if="minhasMensalidades.length" class="gg-lista">
           <li v-for="m in minhasMensalidades" :key="m.uuid">
             <span class="gg-lista-texto">
@@ -70,7 +70,7 @@
         <p v-else class="gg-vazio">{{ carregando ? 'Carregando…' : 'Nenhuma mensalidade lançada.' }}</p>
       </PainelCard>
 
-      <PainelCard v-else titulo="Últimos pagamentos" icone="fa-solid fa-wallet" link="/pagamentos">
+      <PainelCard v-else titulo="Últimos pagamentos" icone="fa-solid fa-wallet" link="/mensalidades">
         <ul v-if="ultimosPagamentos.length" class="gg-lista">
           <li v-for="p in ultimosPagamentos" :key="p.id">
             <span class="gg-lista-texto">
@@ -205,7 +205,7 @@ export default {
     // Indicadores por perfil
     const kpis = computed(() => {
       const canteirosOcupados = { rotulo: 'Canteiros ocupados', valor: `${contar('Ocupado')} de ${canteiros.value.length}`, detalhe: plural(disponiveis.value, 'disponível', 'disponíveis'), icone: 'fa-solid fa-border-all', cor: 'verde', to: '/canteiros' }
-      const recebido = { rotulo: 'Recebido no mês', valor: formatarMoeda(totalDoMes.value), detalhe: plural(pagamentosDoMes.value.length, 'pagamento'), icone: 'fa-solid fa-wallet', cor: 'azul', to: '/pagamentos' }
+      const recebido = { rotulo: 'Recebido no mês', valor: formatarMoeda(totalDoMes.value), detalhe: plural(pagamentosDoMes.value.length, 'pagamento'), icone: 'fa-solid fa-wallet', cor: 'azul', to: '/mensalidades' }
       const mensalidadesEmAberto = { rotulo: 'Mensalidades em aberto', valor: emAberto.value.length, detalhe: plural(atrasadas.value.length, 'atrasada'), icone: 'fa-solid fa-file-invoice-dollar', cor: 'laranja', to: paginaDeMensalidades }
 
       switch (cargo.value) {
@@ -216,7 +216,7 @@ export default {
           return [
             { rotulo: 'Meus canteiros', valor: canteiros.value.length, detalhe: `${formatarNumero(areaTotal.value)} m² no total`, icone: 'fa-solid fa-border-all', cor: 'verde', to: '/canteiros' },
             { rotulo: 'Mensalidades em aberto', valor: emAberto.value.length, detalhe: proximaEmAberto.value ? `próxima vence em ${formatarData(proximaEmAberto.value.data_vencimento)}` : 'nada a pagar', icone: 'fa-solid fa-file-invoice-dollar', cor: 'laranja' },
-            { rotulo: 'Pago este mês', valor: formatarMoeda(totalDoMes.value), detalhe: plural(pagamentosDoMes.value.length, 'pagamento'), icone: 'fa-solid fa-wallet', cor: 'azul', to: '/pagamentos' }
+            { rotulo: 'Pago este mês', valor: formatarMoeda(totalDoMes.value), detalhe: plural(pagamentosDoMes.value.length, 'pagamento'), icone: 'fa-solid fa-wallet', cor: 'azul', to: '/mensalidades' }
           ]
       }
     })

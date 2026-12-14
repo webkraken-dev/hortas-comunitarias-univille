@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { jwtDecode } from 'jwt-decode'
-import { PLATAFORMA, ADMIN_ASSOCIACAO, ADMIN_HORTA, ADMINS, TODOS, GESTORES_DE_USUARIOS, ehPlataforma, podeAcessar, avisarAcessoNegado } from '@/utils/permissoes'
+import { PLATAFORMA, ADMIN_ASSOCIACAO, ADMINS, TODOS, GESTORES_DE_USUARIOS, ehPlataforma, podeAcessar, avisarAcessoNegado } from '@/utils/permissoes'
 
 // roles: cargos que podem abrir a rota (cargo_slug do JWT). Sem roles = qualquer pessoa logada.
 // O administrador da plataforma tem uma área própria (/plataforma/...) e não abre as páginas
@@ -108,29 +108,24 @@ const routes = [
     meta: { requiresAuth: true, roles: ADMINS }
   },
   {
-    path: '/pagamentos',
-    name: 'PagamentosList',
-    component: () => import('@/views/Pagamentos/List.vue'),
-    meta: { requiresAuth: true, roles: TODOS }
-  },
-  {
-    path: '/pagamentos/criar',
-    name: 'PagamentosCreate',
-    component: () => import('@/views/Pagamentos/Create.vue'),
-    meta: { requiresAuth: true, roles: ADMINS }
-  },
-  {
-    path: '/pagamentos/:id/editar',
-    name: 'PagamentosEdit',
-    component: () => import('@/views/Pagamentos/Edit.vue'),
-    meta: { requiresAuth: true, roles: ADMINS }
-  },
-  {
     // Mensalidades dos canteiristas: a horta define e cobra; a associação acompanha e vê o repasse
     path: '/mensalidades',
     name: 'MensalidadesList',
     component: () => import('@/views/Mensalidades/List.vue'),
-    meta: { requiresAuth: true, roles: [...ADMIN_ASSOCIACAO, ...ADMIN_HORTA] }
+    // O canteirista consulta só as próprias mensalidades (e os pagamentos delas)
+    meta: { requiresAuth: true, roles: TODOS }
+  },
+  // Pagamento é sempre de uma mensalidade: forma, data e estorno ficam em Mensalidades.
+  // Recebimentos e gastos que não são mensalidade são lançados no Caixa.
+  { path: '/pagamentos', redirect: '/mensalidades' },
+  { path: '/pagamentos/:pathMatch(.*)*', redirect: '/mensalidades' },
+  {
+    // Caixa (entradas e saídas): da horta (a horta lança, canteiristas e associação consultam)
+    // e da associação (só a associação vê). A página escolhe o caixa pelo perfil.
+    path: '/caixa',
+    name: 'Caixa',
+    component: () => import('@/views/Financeiro/Caixa.vue'),
+    meta: { requiresAuth: true, roles: TODOS }
   },
   // Endereço antigo (antes as duas telas se confundiam)
   { path: '/mensalidades-associacao', redirect: '/mensalidades' },

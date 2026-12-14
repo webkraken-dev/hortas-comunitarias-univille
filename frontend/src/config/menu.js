@@ -52,8 +52,8 @@ export const MENU = [
   {
     secao: 'Financeiro',
     itens: [
-      { to: '/mensalidades', label: 'Mensalidades dos canteiristas', icone: 'fa-solid fa-file-invoice-dollar' },
-      { to: '/pagamentos', label: 'Pagamentos', labelCanteirista: 'Meus pagamentos', icone: 'fa-solid fa-wallet' }
+      { to: '/caixa', label: 'Caixa', labelCanteirista: 'Caixa da horta', icone: 'fa-solid fa-cash-register' },
+      { to: '/mensalidades', label: 'Mensalidades dos canteiristas', labelCanteirista: 'Minhas mensalidades', icone: 'fa-solid fa-file-invoice-dollar' }
     ]
   },
   {

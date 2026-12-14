@@ -5,7 +5,6 @@ import hortas from './modules/hortas'
 import canteiros from './modules/canteiros'
 import canteiristas from './modules/canteiristas'
 import usuarios from './modules/usuarios'
-import pagamentos from './modules/pagamentos'
 import mensalidades from './modules/mensalidades'
 import dependentes from './modules/dependentes'
 import notificacoes from './modules/notificacoes'
@@ -19,7 +18,6 @@ export default createStore({
     canteiros,
     canteiristas,
     usuarios,
-    pagamentos,
     mensalidades,
     dependentes,
     notificacoes,

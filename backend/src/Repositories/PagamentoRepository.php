@@ -16,7 +16,7 @@ class PagamentoRepository
     }
 
     // Escopo do admin_associacao_geral: pagamentos de mensalidades da associação
-    // e pagamentos avulsos de canteiristas das hortas dela.
+    // e de canteiristas das hortas dela.
     public function findAllDaAssociacao(string $associacaoUuid, array $hortaUuids)
     {
         return $this->queryComRelacoes()
@@ -58,13 +58,14 @@ class PagamentoRepository
             ->first();
     }
 
+    // Todo pagamento é de uma mensalidade: registros avulsos antigos ficam de fora
     private function queryComRelacoes()
     {
         return PagamentoModel::with([
             'Canteirista',
             'mensalidadeDaAssociacao.usuario',
             'mensalidadeDaPlataforma.usuario',
-        ]);
+        ])->whereNotNull('mensalidade_uuid');
     }
 
     public function findByUuid(string $uuid)

@@ -115,6 +115,16 @@ const actions = {
       return { success: false, message: mensagemDaApi(err, 'Erro ao cancelar mensalidade') }
     }
   },
+  // Estorna o pagamento: a mensalidade volta para em aberto e a entrada some do caixa da horta
+  async estornarPagamento({ dispatch, state }, pagamento) {
+    try {
+      await pagamentosService.estornar(pagamento.id)
+      await dispatch('fetchMensalidades', state.tipo)
+      return { success: true }
+    } catch (err) {
+      return { success: false, message: mensagemDaApi(err, 'Erro ao estornar pagamento') }
+    }
+  },
   // Lança o pagamento e quita a mensalidade no backend (mesma transação), depois recarrega a lista
   async registrarPagamento({ dispatch, state }, { mensalidade, valor, forma_pagamento, data_pagamento, observacao }) {
     try {

@@ -52,7 +52,6 @@ class FinanceiroDaAssociacaoController
             'horta_uuid' => $request->getAttribute('horta_uuid'),
         ];
         $financeirosDaAssociacao = $this->financeiroDaAssociacaoService->findByAssociacaoUuid($args['uuid'], $payloadUsuarioLogado);
-        if ($financeirosDaAssociacao->isEmpty()) return $response->withStatus(404);
 
         $response->getBody()->write(json_encode($financeirosDaAssociacao));
         return $response->withStatus(200);

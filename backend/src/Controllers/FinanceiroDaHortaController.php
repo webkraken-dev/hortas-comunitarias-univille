@@ -52,7 +52,6 @@ class FinanceiroDaHortaController
             'horta_uuid' => $request->getAttribute('horta_uuid'),
         ];
         $financeirosDaHorta = $this->financeiroDaHortaService->findByHortaUuid($args['uuid'], $payloadUsuarioLogado);
-        if ($financeirosDaHorta->isEmpty()) return $response->withStatus(404);
 
         $response->getBody()->write(json_encode($financeirosDaHorta));
         return $response->withStatus(200);

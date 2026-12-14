@@ -2,12 +2,8 @@
   <div class="mensalidades-list">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
       <div>
-        <h2 class="mb-0">Mensalidades dos canteiristas</h2>
-        <small class="text-muted">
-          {{ podeGerenciar
-            ? 'Defina e cobre a mensalidade dos canteiristas da sua horta. Parte do valor recebido é repassada à associação.'
-            : 'Cobradas pelas hortas da associação. Acompanhe o que foi recebido e o repasse de cada horta.' }}
-        </small>
+        <h2 class="mb-0">{{ ehCanteirista ? 'Minhas mensalidades' : 'Mensalidades dos canteiristas' }}</h2>
+        <small class="text-muted">{{ subtitulo }}</small>
       </div>
       <div class="d-flex flex-wrap align-items-center gap-2">
         <select v-if="!podeGerenciar && listaHortas.length > 1" v-model="filtroHorta" class="form-select filtro" aria-label="Filtrar por horta">
@@ -28,16 +24,16 @@
     </div>
 
     <div class="row g-3 mb-4">
-      <div class="col-sm-6 col-lg-3">
+      <div :class="colunaResumo">
         <div class="resumo"><span>Em aberto</span><strong>{{ formatarCentavos(totais.aberto) }}</strong></div>
       </div>
-      <div class="col-sm-6 col-lg-3">
+      <div :class="colunaResumo">
         <div class="resumo atraso"><span>Em atraso</span><strong>{{ formatarCentavos(totais.atrasado) }}</strong></div>
       </div>
-      <div class="col-sm-6 col-lg-3">
-        <div class="resumo pago"><span>Recebido pela horta</span><strong>{{ formatarCentavos(totais.pago) }}</strong></div>
+      <div :class="colunaResumo">
+        <div class="resumo pago"><span>{{ ehCanteirista ? 'Pago' : 'Recebido pela horta' }}</span><strong>{{ formatarCentavos(totais.pago) }}</strong></div>
       </div>
-      <div class="col-sm-6 col-lg-3">
+      <div v-if="!ehCanteirista" :class="colunaResumo">
         <div class="resumo repasse">
           <span>Repasse à associação</span>
           <strong>{{ formatarCentavos(totais.repasse) }}</strong>
@@ -61,10 +57,10 @@
       <table class="table table-hover align-middle">
         <thead class="table-light">
           <tr>
-            <th>Canteirista</th>
-            <th v-if="!podeGerenciar">Horta</th>
+            <th v-if="!ehCanteirista">Canteirista</th>
+            <th v-if="mostrarHorta">Horta</th>
             <th class="text-end">Valor</th>
-            <th class="text-end">Repasse à associação</th>
+            <th v-if="!ehCanteirista" class="text-end">Repasse à associação</th>
             <th>Vencimento</th>
             <th>Situação</th>
             <th v-if="podeGerenciar"></th>
@@ -72,17 +68,26 @@
         </thead>
         <tbody>
           <tr v-for="m in filtradas" :key="m.uuid">
-            <td>{{ nomeUsuario(m.usuario_uuid) }}</td>
-            <td v-if="!podeGerenciar">{{ nomeHorta(hortaDaMensalidade(m)) }}</td>
+            <td v-if="!ehCanteirista">{{ nomeUsuario(m.usuario_uuid) }}</td>
+            <td v-if="mostrarHorta">{{ nomeHorta(hortaDaMensalidade(m)) }}</td>
             <td class="text-end">{{ formatarCentavos(m.valor_em_centavos) }}</td>
-            <td class="text-end text-muted">
+            <td v-if="!ehCanteirista" class="text-end text-muted">
               {{ formatarCentavos(repasseDe(m)) }}
               <div class="small">{{ formatarPercentual(percentualDaHorta(hortaDaMensalidade(m))) }}</div>
             </td>
             <td>{{ formatarDataISO(m.data_vencimento) }}</td>
             <td>
               <span class="badge" :class="CLASSE_SITUACAO[situacao(m)]">{{ rotuloStatus(m) }}</span>
-              <div v-if="m.data_pagamento" class="small text-muted">em {{ formatarDataISO(m.data_pagamento) }}</div>
+              <div v-if="situacao(m) === 'paga'" class="small text-muted">
+                <template v-if="pagamentoDe(m)">
+                  {{ formaDePagamento(pagamentoDe(m).forma_pagamento) }} em {{ formatarDataISO(pagamentoDe(m).data_pagamento) }}
+                  <template v-if="Number(pagamentoDe(m).valor) * 100 !== Number(m.valor_em_centavos)">
+                    · {{ formatarCentavos(Math.round(Number(pagamentoDe(m).valor) * 100)) }}
+                  </template>
+                </template>
+                <template v-else-if="m.data_pagamento">em {{ formatarDataISO(m.data_pagamento) }}</template>
+              </div>
+              <div v-if="pagamentoDe(m)?.observacao" class="small text-muted fst-italic">{{ pagamentoDe(m).observacao }}</div>
             </td>
             <td v-if="podeGerenciar" class="text-end text-nowrap">
               <template v-if="emAberto(m)">
@@ -91,6 +96,11 @@
                   {{ cancelando === m.uuid ? '...' : 'Cancelar' }}
                 </button>
               </template>
+              <button v-else-if="situacao(m) === 'paga' && pagamentoDe(m)" class="btn btn-sm btn-outline-secondary"
+                :disabled="estornando === m.uuid" title="Desfaz o pagamento: a mensalidade volta para em aberto e a entrada sai do caixa"
+                @click="estornar(m)">
+                {{ estornando === m.uuid ? '...' : 'Estornar' }}
+              </button>
             </td>
           </tr>
         </tbody>
@@ -159,6 +169,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import api from '@/services/api'
+import pagamentosService from '@/services/pagamentos.service'
 import RegistrarPagamentoModal from '@/components/mensalidades/RegistrarPagamentoModal.vue'
 import { situacao, STATUS, STATUS_LABEL } from '@/store/modules/mensalidades'
 import { podeFazer, dadosDoToken } from '@/utils/permissoes'
@@ -178,12 +189,37 @@ export default {
     const cargoSlug = computed(() => store.getters['auth/cargoSlug'])
     const podeGerenciar = computed(() => podeFazer(cargoSlug.value, 'mensalidadesCanteiristas', 'criar'))
     const minhaHorta = dadosDoToken().horta_uuid || null
+    const ehCanteirista = computed(() => cargoSlug.value === 'canteirista')
+    // A associação acompanha várias hortas; horta e canteirista veem só a própria
+    const mostrarHorta = computed(() => !podeGerenciar.value && !ehCanteirista.value)
+    const colunaResumo = computed(() => (ehCanteirista.value ? 'col-sm-4' : 'col-sm-6 col-lg-3'))
+    const subtitulo = computed(() => {
+      if (ehCanteirista.value) return 'Suas mensalidades e os pagamentos registrados pela horta.'
+      if (podeGerenciar.value) return 'Defina e cobre a mensalidade dos canteiristas da sua horta. Parte do valor recebido é repassada à associação e o pagamento entra no caixa da horta.'
+      return 'Cobradas pelas hortas da associação. Acompanhe o que foi recebido e o repasse de cada horta.'
+    })
 
     const filtroStatus = ref('')
     const filtroHorta = ref('')
     const mensagemSucesso = ref('')
     const pagando = ref(null)
     const cancelando = ref(null)
+    const estornando = ref(null)
+
+    // Pagamento é sempre de uma mensalidade: forma, data e observação vêm do pagamento ativo dela
+    const pagamentos = ref({})
+    const carregarPagamentos = async () => {
+      try {
+        const lista = listaDaResposta(await pagamentosService.getAll())
+        pagamentos.value = Object.fromEntries(lista
+          .filter(p => p.mensalidade_tipo === 'associacao' && p.mensalidade_uuid)
+          .map(p => [p.mensalidade_uuid, p]))
+      } catch {
+        pagamentos.value = {}
+      }
+    }
+    const pagamentoDe = m => pagamentos.value[m.uuid] || null
+    const formaDePagamento = forma => ({ pix: 'PIX', dinheiro: 'Dinheiro' }[forma] || forma || 'Pago')
 
     const usuarios = ref({})
     const cargos = ref({})
@@ -252,6 +288,8 @@ export default {
     )
 
     const carregarReferencias = async () => {
+      // O canteirista não lista usuários nem cargos (a API negaria); ele só vê as próprias mensalidades
+      if (ehCanteirista.value) return
       const [resUsuarios, resCargos, resHortas] = await Promise.allSettled([
         api.get('/usuarios'), api.get('/cargos'), api.get('/hortas')
       ])
@@ -291,6 +329,23 @@ export default {
     const aoPagar = ({ valorEmCentavos }) => {
       mensagemSucesso.value = `Pagamento de ${formatarCentavos(valorEmCentavos)} registrado para ${nomeUsuario(pagando.value.usuario_uuid)}.`
       pagando.value = null
+      carregarPagamentos()
+    }
+
+    const estornar = async m => {
+      const pagamento = pagamentoDe(m)
+      if (!pagamento) return
+      if (!confirm(`Estornar o pagamento de ${nomeUsuario(m.usuario_uuid)} (${formatarCentavos(Math.round(Number(pagamento.valor) * 100))})? A mensalidade volta para em aberto e a entrada sai do caixa da horta.`)) return
+      mensagemSucesso.value = ''
+      estornando.value = m.uuid
+      const result = await store.dispatch('mensalidades/estornarPagamento', pagamento)
+      estornando.value = null
+      if (result.success) {
+        mensagemSucesso.value = `Pagamento de ${nomeUsuario(m.usuario_uuid)} estornado.`
+        carregarPagamentos()
+      } else {
+        store.commit('mensalidades/SET_ERROR', result.message)
+      }
     }
 
     const cancelar = async m => {
@@ -305,11 +360,13 @@ export default {
     onMounted(() => {
       store.dispatch('mensalidades/fetchMensalidades', 'canteirista')
       carregarReferencias()
+      carregarPagamentos()
     })
 
     return {
       CLASSE_SITUACAO,
-      podeGerenciar, minhaHorta,
+      podeGerenciar, minhaHorta, ehCanteirista, mostrarHorta, colunaResumo, subtitulo,
+      pagamentoDe, formaDePagamento, estornando, estornar,
       filtroStatus, filtroHorta, isLoading, mensagemErro, mensagemSucesso,
       filtradas, totais, percentualUnico, situacao, emAberto, rotuloStatus,
       nomeUsuario, nomeHorta, hortaDaMensalidade, listaHortas, percentualDaHorta, repasseDe,

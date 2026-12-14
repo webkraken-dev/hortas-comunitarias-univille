@@ -21,8 +21,8 @@ use InvalidArgumentException;
  * - admin_associacao_geral: pagamentos das mensalidades da sua associação e dos canteiristas das hortas dela.
  * - admin_horta_geral: pagamentos dos canteiristas da sua horta.
  * - canteirista: só consulta os próprios pagamentos.
- * Lançar e editar pagamento avulso é só para os cargos de administração.
- * Pagamento de mensalidade e estorno seguem assertPodeLancarPagamento.
+ * Todo pagamento é de uma mensalidade: não existe pagamento avulso (outros recebimentos vão para o caixa).
+ * Registrar e estornar seguem assertPodeLancarPagamento.
  * Falta de permissão lança AcessoNegadoException (403).
  */
 class PagamentoService
@@ -33,7 +33,6 @@ class PagamentoService
     private const STATUS_COMPENSADO = 2;
     private const STATUS_CANCELADO = 3;
 
-    private const CARGOS_ADMIN = ['admin_plataforma', 'admin_associacao_geral', 'admin_horta_geral'];
 
     private PagamentoRepository $repository;
     private CanteiristaRepository $CanteiristaRepository;
@@ -47,7 +46,8 @@ class PagamentoService
         CargoService $cargoService,
         private MensalidadeDaAssociacaoRepository $mensalidadeDaAssociacaoRepository,
         private MensalidadeDaPlataformaRepository $mensalidadeDaPlataformaRepository,
-        private UsuarioRepository $usuarioRepository
+        private UsuarioRepository $usuarioRepository,
+        private FinanceiroDaHortaService $financeiroDaHortaService
     ) {
         $this->repository = $repository;
         $this->CanteiristaRepository = $CanteiristaRepository;
@@ -147,6 +147,24 @@ class PagamentoService
                 'usuario_alterador_uuid' => $usuarioLogado,
             ]);
 
+            // Mensalidade do canteirista é receita da horta: entra no caixa da horta
+            if ($tipo === 'associacao') {
+                $canteiristaUsuario = $this->usuarioRepository->findByUuid($mensalidade->usuario_uuid);
+                $vencimento = \DateTime::createFromFormat('!Y-m-d', substr((string) $mensalidade->data_vencimento, 0, 10));
+                $this->financeiroDaHortaService->registrarEntradaDeMensalidade(
+                    $payloadUsuarioLogado['horta_uuid'],
+                    $pagamento->uuid,
+                    (int) round(((float) $data['valor']) * 100),
+                    $dataPagamento,
+                    sprintf(
+                        'Mensalidade de %s%s',
+                        $canteiristaUsuario?->nome_completo ?: 'canteirista',
+                        $vencimento ? ' (vencimento ' . $vencimento->format('d/m/Y') . ')' : ''
+                    ),
+                    $usuarioLogado
+                );
+            }
+
             return $this->repository->findByUuid($pagamento->uuid);
         });
     }
@@ -168,12 +186,13 @@ class PagamentoService
             if ($pagamento->mensalidade_tipo) {
                 $mensalidade = $this->buscarMensalidadeParaAtualizar($pagamento->mensalidade_tipo, $pagamento->mensalidade_uuid);
                 $this->assertPodeLancarPagamento($pagamento->mensalidade_tipo, $mensalidade, $payloadUsuarioLogado);
-            } elseif ($this->getCargoSlug($payloadUsuarioLogado) !== 'admin_plataforma') {
-                // Pagamento avulso (anterior à ligação com mensalidade): sem associação definida
-                throw new AcessoNegadoException('Só o administrador da plataforma pode estornar pagamentos avulsos');
+            } else {
+                // Pagamento avulso não existe mais (migration 17 desativou os antigos)
+                throw new RecursoNaoEncontradoException('Pagamento não encontrado');
             }
 
             $pagamento->update(['excluido' => 1, 'usuario_alterador_uuid' => $usuarioLogado]);
+            $this->financeiroDaHortaService->estornarEntradaDePagamento($pagamento->uuid, $usuarioLogado);
 
             $mensalidade?->update([
                 'status' => self::STATUS_AGUARDANDO,
@@ -237,85 +256,6 @@ class PagamentoService
 
         $this->verificarCanteiristaNoEscopo($pagamento->Canteirista, $payloadUsuarioLogado);
         return $pagamento;
-    }
-
-    public function create(array $data, array $payloadUsuarioLogado)
-    {
-        $this->verificarCargoAdmin($payloadUsuarioLogado);
-
-        // Validações
-        if (empty($data['carteirista_uuid'])) {
-            throw new InvalidArgumentException('Canteirista é obrigatório');
-        }
-
-        if (empty($data['valor']) || $data['valor'] <= 0) {
-            throw new InvalidArgumentException('Valor deve ser maior que zero');
-        }
-
-        if (empty($data['forma_pagamento'])) {
-            throw new InvalidArgumentException('Forma de pagamento é obrigatória');
-        }
-
-        if (!in_array($data['forma_pagamento'], ['dinheiro', 'pix'])) {
-            throw new InvalidArgumentException('Forma de pagamento inválida');
-        }
-
-        // Verifica se Canteirista existe e se é do escopo de quem lança
-        $Canteirista = $this->CanteiristaRepository->findByUuid($data['carteirista_uuid']);
-        if (!$Canteirista) {
-            throw new InvalidArgumentException('Canteirista não encontrado');
-        }
-        $this->verificarCanteiristaNoEscopo($Canteirista, $payloadUsuarioLogado);
-
-        // Define data_pagamento como hoje se não informada
-        if (empty($data['data_pagamento'])) {
-            $data['data_pagamento'] = date('Y-m-d');
-        }
-
-        $data['usuario_criador_uuid'] = $payloadUsuarioLogado['usuario_uuid'];
-        $data['usuario_alterador_uuid'] = $payloadUsuarioLogado['usuario_uuid'];
-
-        return $this->repository->create($data);
-    }
-
-    public function update(string $uuid, array $data, array $payloadUsuarioLogado)
-    {
-        $this->verificarCargoAdmin($payloadUsuarioLogado);
-        $this->findByUuid($uuid, $payloadUsuarioLogado);
-
-        // Validações
-        if (isset($data['carteirista_uuid']) && !empty($data['carteirista_uuid'])) {
-            $Canteirista = $this->CanteiristaRepository->findByUuid($data['carteirista_uuid']);
-            if (!$Canteirista) {
-                throw new InvalidArgumentException('Canteirista não encontrado');
-            }
-            $this->verificarCanteiristaNoEscopo($Canteirista, $payloadUsuarioLogado);
-        }
-
-        if (isset($data['valor']) && $data['valor'] <= 0) {
-            throw new InvalidArgumentException('Valor deve ser maior que zero');
-        }
-
-        if (isset($data['forma_pagamento']) && !in_array($data['forma_pagamento'], ['dinheiro', 'pix'])) {
-            throw new InvalidArgumentException('Forma de pagamento inválida');
-        }
-
-        foreach (['uuid', 'excluido', 'usuario_criador_uuid', 'data_de_criacao'] as $g) unset($data[$g]);
-        $data['usuario_alterador_uuid'] = $payloadUsuarioLogado['usuario_uuid'];
-
-        $pagamento = $this->repository->update($uuid, $data);
-        if (!$pagamento) {
-            throw new InvalidArgumentException('Pagamento não encontrado');
-        }
-
-        return $pagamento;
-    }
-
-    private function verificarCargoAdmin(array $payloadUsuarioLogado): void
-    {
-        if (!in_array($this->getCargoSlug($payloadUsuarioLogado), self::CARGOS_ADMIN, true)) {
-            throw new AcessoNegadoException('Somente administradores podem lançar, editar ou excluir pagamentos');
-        }
     }
 
     private function verificarCanteiristaNoEscopo($Canteirista, array $payloadUsuarioLogado): void

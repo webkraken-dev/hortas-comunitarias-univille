@@ -30,6 +30,12 @@ class FinanceiroDaAssociacaoModel extends Model
         'usuario_alterador_uuid',
     ];
 
+    protected $casts = [
+        'tipo' => 'integer',
+        'valor_em_centavos' => 'integer',
+        'excluido' => 'integer',
+    ];
+
     // Relacionamentos
     public function associacao()
     {

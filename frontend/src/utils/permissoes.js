@@ -33,7 +33,11 @@ export const NOMES_DOS_CARGOS = {
 export const ACOES = {
   associacoes: { criar: PLATAFORMA, editar: PLATAFORMA, excluir: PLATAFORMA },
   hortas: { criar: ADMIN_ASSOCIACAO, editar: ADMIN_ASSOCIACAO, excluir: ADMIN_ASSOCIACAO },
-  mensalidadesCanteiristas: { criar: ADMIN_HORTA, editar: ADMIN_HORTA, excluir: ADMIN_HORTA }
+  mensalidadesCanteiristas: { criar: ADMIN_HORTA, editar: ADMIN_HORTA, excluir: ADMIN_HORTA },
+  // Caixa da horta: a horta movimenta; canteiristas (gestão à vista) e associação só consultam.
+  // Caixa da associação: só a associação vê e movimenta (a horta não enxerga).
+  caixaHorta: { ver: TODOS, lancar: ADMIN_HORTA },
+  caixaAssociacao: { ver: ADMIN_ASSOCIACAO, lancar: ADMIN_ASSOCIACAO }
 }
 
 export function podeFazer(cargoSlug, cadastro, acao) {

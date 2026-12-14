@@ -24,9 +24,16 @@ class FinanceiroDaHortaModel extends Model
         'url_anexo',
         'data_do_lancamento',
         'horta_uuid',
+        'pagamento_uuid',
         'excluido',
         'usuario_criador_uuid',
         'usuario_alterador_uuid',
+    ];
+
+    protected $casts = [
+        'tipo' => 'integer',
+        'valor_em_centavos' => 'integer',
+        'excluido' => 'integer',
     ];
 
     // Relacionamentos
