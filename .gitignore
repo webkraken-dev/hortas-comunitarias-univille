@@ -72,3 +72,6 @@ frontend/dist/
 
 docker/php/Dockerfile
 docker/php/php.ini
+
+# Graphify
+graphify-out/
